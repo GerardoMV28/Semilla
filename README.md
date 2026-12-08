@@ -22,8 +22,8 @@ El juego utiliza un esquema unificado de **Teclado y Mouse** en los tres niveles
 | Saltar (Nivel 1) | `Espacio` / `W` / `↑` |
 | Seleccionar raíz / munición (Nivel 2) | `1` Agua · `2` Sol · `3` Tierra (o clic en botones del HUD) |
 | Disparar raíz (Nivel 2) | `Clic izquierdo` o `Espacio` |
-| Intercambiar piezas (Nivel 3) | `Clic izquierdo` en dos piezas (o arrastrar) |
-| Rotar conducto de savia (Nivel 3) | `Clic derecho` o tecla `R` sobre una pieza |
+| Intercambiar piezas (Nivel 3) | `Arrastrar y soltar` o `Clic izquierdo` en dos piezas |
+| Guía y pistas (Nivel 3) | Botones en HUD (*Ver Guía*, *Pedir Pista*, *Validar Conexiones*) |
 | Pausar / Reanudar | `Esc` o `P` |
 
 ---
@@ -42,11 +42,12 @@ El juego utiliza un esquema unificado de **Teclado y Mouse** en los tres niveles
 * **Mini-pausa educativa ("Recarga"):** Al disparar con la raíz incorrecta o impactar un distractor se penaliza puntaje/munición y aparece una breve tarjeta educativa explicando la respuesta correcta.
 * **Victoria y derrota:** Victoria al completar los 10 elementos correctos; **Game Over** al agotar la munición o perder las 3 hojas.
 
-### Nivel 3 – Puzzle (*La Floración*)
-* **Objetivo:** Comprender el orden lógico y la relación causa-efecto del crecimiento vegetal (`Semilla → Raíz → Tallo → Hoja → Flor`) y alinear las tuberías para que la **savia** fluya desde el **Punto A (Suelo fértil)** hasta el **Punto B (Brote floral)**.
-* **Mecánica:** Intercambiar piezas desordenadas y rotar los conductos. Al presionar **Probar Savia**, una animación luminosa recorre nodo por nodo con retroalimentación sonora ascendente.
-* **Validación con pistas:** Si hay un error de orden o rotación, el flujo se detiene exactamente en el tramo incorrecto y muestra una pista específica de causa-efecto.
-* **Sin presión de tiempo ni Game Over punitivo (Justificación):** De acuerdo con la rúbrica, el Nivel 3 se enfoca en el razonamiento lógico y no en la velocidad. Por ello **no existe temporizador de cuenta regresiva** (el tiempo solo se registra de forma informativa al finalizar) y **no se implementa un Game Over punitivo por intentos**, permitiendo experimentar libremente y reiniciar el circuito en cualquier momento desde el HUD o el menú de Pausa.
+### Nivel 3 – Puzzle (*Rompecabezas de 30 Piezas y Floración*)
+* **Objetivo:** Armar un rompecabezas de **30 piezas (6×5)** que ilustra el ciclo completo: la **semilla en la tierra** con sus raíces (**Punto A**), el tallo, las hojas y el brote de la **flor bajo el sol** (**Punto B**).
+* **Mecánica y Flujo de Savia:** Las piezas se pueden arrastrar y soltar o intercambiar con dos clics. Cada pieza colocada en su lugar correcto se fija con brillo verde y hace subir el indicador vertical de **Flujo de Savia (Punto A → Punto B)** por capas biológicas (*Semilla → Brote → Tallo → Hojas → Sol y Flor*).
+* **Validación, guía y pistas causa-efecto:** Incluye vista opcional de **Imagen Guía**, botón **Validar Conexiones** (distingue piezas correctas en verde e incorrectas en rojo) y **Pedir Pista Educativa** (resalta una pieza y su destino junto con la explicación causa-efecto de esa capa).
+* **Animación de Floración:** Al completar las 30 piezas, una onda luminosa de savia asciende fila por fila desde la semilla hasta el brote, desaparecen las líneas del tablero y se reproduce una **animación de floración** donde la flor abre sus pétalos bajo los rayos del sol con partículas de hojas y polen.
+* **Sin presión de tiempo ni Game Over punitivo (Justificación):** De acuerdo con la rúbrica, el Nivel 3 se enfoca en el razonamiento visual y lógico y no en la velocidad. Por ello **no existe temporizador de cuenta regresiva** (el tiempo solo se registra de forma informativa al finalizar) y **no se implementa un Game Over punitivo**, permitiendo experimentar libremente y mezclar/reiniciar el rompecabezas en cualquier momento.
 
 ---
 
