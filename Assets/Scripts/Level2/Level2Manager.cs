@@ -64,6 +64,13 @@ namespace MisionBotanica.Level2
         private Text reloadMessageText;
         private Text reloadCountdownText;
 
+        // Live interactive tutorial strip for Level 2
+        private GameObject quickTutorialStrip;
+        private Text quickTutorialText;
+        private bool tutMoved;
+        private bool tutSwitchedAura;
+        private bool tutFirstCatch;
+
         private readonly Color skyStart = new Color(0.24f, 0.27f, 0.30f, 1f);
         private readonly Color skyEnd = new Color(0.28f, 0.50f, 0.44f, 1f);
 
@@ -212,6 +219,12 @@ namespace MisionBotanica.Level2
             ammoButtonsBg[1] = CreateAmmoChoice(bottomBar, "[2] Absorber SOL", new Vector2(0, -12), ElementKind.Sol, UIFactory.YellowAccent);
             ammoButtonsBg[2] = CreateAmmoChoice(bottomBar, "[3] Absorber TIERRA", new Vector2(260, -12), ElementKind.Tierra, new Color(0.68f, 0.45f, 0.32f, 1f));
 
+            // Interactive mini-tutorial strip just under Top HUD (auto-hides once player masters all 3 actions!)
+            var tutRt = UIFactory.CreatePanel(canvas.transform, "QuickTutStrip", new Color(0.12f, 0.17f, 0.21f, 0.88f), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-420, -116), new Vector2(420, -80));
+            quickTutorialStrip = tutRt.gameObject;
+            quickTutorialText = UIFactory.CreateText(tutRt, "TutTxt", "", 15, UIFactory.YellowAccent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UpdateQuickTutorial();
+
             // Educational Reload Overlay
             var relBd = UIFactory.CreatePanel(canvas.transform, "ReloadBackdrop", new Color(0.06f, 0.08f, 0.11f, 0.72f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, false);
             reloadOverlay = relBd.gameObject;
@@ -250,6 +263,11 @@ namespace MisionBotanica.Level2
 
         private void SelectAmmo(ElementKind ammo)
         {
+            if (selectedAmmo != ammo && Time.timeSinceLevelLoad > 0.2f)
+            {
+                tutSwitchedAura = true;
+                UpdateQuickTutorial();
+            }
             selectedAmmo = ammo;
             Color[] baseColors =
             {
@@ -319,6 +337,11 @@ namespace MisionBotanica.Level2
             }
 
             plantTransform.position = pos;
+            if (!tutMoved && Mathf.Abs(pos.x - prevX) > 0.01f)
+            {
+                tutMoved = true;
+                UpdateQuickTutorial();
+            }
 
             // Gentle cute tilt in direction of movement + bouncy growth squash/stretch
             float vx = (pos.x - prevX) / Mathf.Max(0.001f, Time.deltaTime);
@@ -469,6 +492,9 @@ namespace MisionBotanica.Level2
                 hitsCorrect++;
                 score += 150;
                 bounceAnim = 1f;
+                tutFirstCatch = true;
+                UpdateQuickTutorial();
+                FloatingPopup.Spawn(target.transform.position, "+150 " + target.DisplayTag, BotanicalTarget.GetElementColor(target.kind));
                 AudioManager.EnsureInstance().PlaySfx("sfx_hit_correct", 0.95f + hitsCorrect * 0.04f);
                 GameAssets.SpawnBurst(target.transform.position, BotanicalTarget.GetElementColor(target.kind), 16, "leaf_particle", 4f);
                 UpdatePlantGrowthVisual(playBurst: true);
@@ -487,6 +513,7 @@ namespace MisionBotanica.Level2
                 if (target.IsDistractor)
                     health = Mathf.Max(0, health - 1);
 
+                FloatingPopup.Spawn(target.transform.position, "-50", UIFactory.RedDanger);
                 AudioManager.EnsureInstance().PlaySfx("sfx_hit_wrong");
                 GameAssets.SpawnBurst(target.transform.position, UIFactory.RedDanger, 14, "circle_soft", 3.2f);
                 UpdateHUD();
@@ -536,6 +563,7 @@ namespace MisionBotanica.Level2
                 currentVisualScale = 0.96f + (hitsCorrect - 3) * 0.09f;
                 if (justEvolved)
                 {
+                    FloatingPopup.Spawn(plantTransform.position + Vector3.up * 0.6f, "¡BROTÓ LA PLANTA!", UIFactory.GreenBright, 1.25f);
                     GameAssets.SpawnBurst(plantTransform.position, UIFactory.GreenBright, 24, "leaf_particle", 4.5f);
                     AudioManager.EnsureInstance().PlaySfx("sfx_collect_sun");
                 }
@@ -659,6 +687,21 @@ namespace MisionBotanica.Level2
             state = GameState.Playing;
             Time.timeScale = 1f;
             modals.HideAll();
+        }
+
+        private void UpdateQuickTutorial()
+        {
+            if (quickTutorialStrip == null || quickTutorialText == null) return;
+            if (tutMoved && tutSwitchedAura && tutFirstCatch)
+            {
+                quickTutorialStrip.SetActive(false);
+                return;
+            }
+            quickTutorialStrip.SetActive(true);
+            quickTutorialText.text =
+                (tutMoved ? "✓ Movido   " : "○ Muévete (← → / Touch)   ") +
+                (tutSwitchedAura ? "✓ Aura cambiada   " : "○ Cambia aura [1][2][3]   ") +
+                (tutFirstCatch ? "✓ Primer elemento" : "○ Atrapa un elemento");
         }
 
         private void UpdateHUD()

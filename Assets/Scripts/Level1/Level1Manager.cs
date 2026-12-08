@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -8,8 +9,9 @@ namespace MisionBotanica.Level1
 {
     /// <summary>
     /// Level 1 - Exploración:
-    /// Interactive tutorial with live triggers, 4 guided step-by-step missions,
-    /// water & sun collectibles with audio-visual feedback, high margin of error,
+    /// Interactive in-world tutorial that reacts to real player actions (floating seed prompt,
+    /// bouncing objective arrows, live key badges), 4 guided step-by-step missions,
+    /// water & sun collectibles with floating +score feedback & sound, high margin of error,
     /// and all 4 required states (Playing, Paused, LevelComplete, GameOver).
     /// </summary>
     public class Level1Manager : MonoBehaviour
@@ -19,13 +21,22 @@ namespace MisionBotanica.Level1
         private SeedPlayerController player;
         private Camera mainCam;
 
+        // Interactive in-world tutorial helpers
+        private TextMesh seedFloatingHint;
+        private Transform objectiveArrow;
+        private TextMesh objectiveArrowText;
+        private Transform firstRockTransform;
+        private Transform firstMushroomTransform;
+        private Transform fertileGoalTransform;
+        private readonly List<CollectibleItem> activeCollectibles = new List<CollectibleItem>();
+
         // Progress & mission tracking
         private int score;
         private float elapsedSeconds;
         private int waterCount;
         private int sunCount;
         private const int TargetWater = 5;
-        private const int TargetSun = 3;
+        private const int TargetSun = 4;
 
         private bool movedDone;
         private bool jumpedDone;
@@ -38,6 +49,8 @@ namespace MisionBotanica.Level1
         private Text hudWaterText;
         private Text hudSunText;
         private Text hudTimeText;
+        private Text missionStepHeader;
+        private Image missionProgressFill;
         private Text missionChecklistText;
         private Text tutorialBannerText;
         private Image keyMoveBadge;
@@ -45,9 +58,9 @@ namespace MisionBotanica.Level1
         private Text keyMoveLabel;
         private Text keyJumpLabel;
 
-        // Colors for world progression (grey -> subtle sage green)
+        // Colors for world progression (grey -> spring sage)
         private readonly Color skyStart = new Color(0.27f, 0.30f, 0.34f, 1f);
-        private readonly Color skyVibrant = new Color(0.35f, 0.56f, 0.48f, 1f);
+        private readonly Color skyVibrant = new Color(0.35f, 0.58f, 0.49f, 1f);
 
         private void Start()
         {
@@ -59,7 +72,7 @@ namespace MisionBotanica.Level1
             BuildWorld();
             BuildHUDAndModals();
             UpdateHUD();
-            SetBanner("¡Bienvenido! Muévete con [A]/[D] y recoge las primeras 3 gotas de agua.");
+            SetBanner("PASO 1: Presiona [A]/[D] o [←]/[→] para rodar y recoge 3 gotas de agua.");
         }
 
         private void Update()
@@ -75,14 +88,16 @@ namespace MisionBotanica.Level1
                 elapsedSeconds += Time.deltaTime;
                 if (hudTimeText != null)
                     hudTimeText.text = "Tiempo: " + UIFactory.FormatTime(elapsedSeconds);
+
+                UpdateInWorldTutorialGuides();
             }
 
             // Smooth camera follow
             if (mainCam != null && player != null)
             {
                 Vector3 desired = new Vector3(
-                    Mathf.Clamp(player.transform.position.x + 2.2f, 2f, 52f),
-                    Mathf.Clamp(player.transform.position.y + 1.4f, 0.5f, 7.5f),
+                    Mathf.Clamp(player.transform.position.x + 2.2f, 2f, 66f),
+                    Mathf.Clamp(player.transform.position.y + 1.4f, 0.5f, 8.2f),
                     -10f
                 );
                 mainCam.transform.position = Vector3.Lerp(mainCam.transform.position, desired, Time.deltaTime * 5.5f);
@@ -90,6 +105,126 @@ namespace MisionBotanica.Level1
                 float worldProgress = Mathf.Clamp01((waterCount + sunCount) / (float)(TargetWater + TargetSun));
                 mainCam.backgroundColor = Color.Lerp(mainCam.backgroundColor, Color.Lerp(skyStart, skyVibrant, worldProgress), Time.deltaTime * 2f);
             }
+        }
+
+        private void UpdateInWorldTutorialGuides()
+        {
+            if (player == null) return;
+
+            // Keep floating seed prompt upright right above the seed
+            if (seedFloatingHint != null)
+            {
+                seedFloatingHint.transform.position = player.transform.position + Vector3.up * 1.15f;
+
+                if (!movedDone)
+                {
+                    seedFloatingHint.text = "[ ← → / A D ] ¡Muévete!";
+                    seedFloatingHint.color = UIFactory.YellowAccent;
+                }
+                else if (waterCount < 3)
+                {
+                    seedFloatingHint.text = "Recoge agua (" + waterCount + "/3)";
+                    seedFloatingHint.color = UIFactory.BlueAccent;
+                }
+                else if (!jumpedDone)
+                {
+                    seedFloatingHint.text = "[ ESPACIO ] ¡Salta!";
+                    seedFloatingHint.color = UIFactory.YellowAccent;
+                }
+                else if (sunCount < TargetSun)
+                {
+                    seedFloatingHint.text = "Junta rayos de sol (" + sunCount + "/" + TargetSun + ")";
+                    seedFloatingHint.color = UIFactory.YellowAccent;
+                }
+                else if (!bouncedDone)
+                {
+                    seedFloatingHint.text = "¡Pisa el hongo elástico!";
+                    seedFloatingHint.color = UIFactory.GreenBright;
+                }
+                else
+                {
+                    seedFloatingHint.text = "¡Ve al Hoyo Fértil →";
+                    seedFloatingHint.color = UIFactory.GreenBright;
+                }
+            }
+
+            // Bouncing golden arrow pointing at the current active mission target
+            if (objectiveArrow != null)
+            {
+                Vector3? targetPos = GetNextTutorialTargetPosition();
+                if (targetPos.HasValue)
+                {
+                    objectiveArrow.gameObject.SetActive(true);
+                    float bob = Mathf.Sin(Time.time * 5.2f) * 0.22f;
+                    objectiveArrow.position = targetPos.Value + new Vector3(0f, 1.35f + bob, 0f);
+                }
+                else
+                {
+                    objectiveArrow.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private Vector3? GetNextTutorialTargetPosition()
+        {
+            if (waterCount < 3)
+            {
+                var water = FindNearestCollectible(CollectibleType.Water);
+                if (water != null)
+                {
+                    if (objectiveArrowText != null) objectiveArrowText.text = "▼ AGUA";
+                    return water.transform.position;
+                }
+            }
+
+            if (!jumpedDone && firstRockTransform != null)
+            {
+                if (objectiveArrowText != null) objectiveArrowText.text = "▼ SALTA AQUÍ";
+                return firstRockTransform.position + Vector3.up * 0.4f;
+            }
+
+            if (sunCount < TargetSun)
+            {
+                var sun = FindNearestCollectible(CollectibleType.Sun);
+                if (sun != null)
+                {
+                    if (objectiveArrowText != null) objectiveArrowText.text = "▼ SOL";
+                    return sun.transform.position;
+                }
+            }
+
+            if (!bouncedDone && firstMushroomTransform != null)
+            {
+                if (objectiveArrowText != null) objectiveArrowText.text = "▼ REBOTA";
+                return firstMushroomTransform.position;
+            }
+
+            if (fertileGoalTransform != null)
+            {
+                if (objectiveArrowText != null) objectiveArrowText.text = "▼ META";
+                return fertileGoalTransform.position + Vector3.up * 0.4f;
+            }
+
+            return null;
+        }
+
+        private CollectibleItem FindNearestCollectible(CollectibleType type)
+        {
+            CollectibleItem best = null;
+            float bestDist = float.MaxValue;
+            for (int i = activeCollectibles.Count - 1; i >= 0; i--)
+            {
+                var item = activeCollectibles[i];
+                if (item == null) { activeCollectibles.RemoveAt(i); continue; }
+                if (item.itemType != type) continue;
+                float d = Vector2.Distance(player.transform.position, item.transform.position);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = item;
+                }
+            }
+            return best;
         }
 
         private void SetupCamera()
@@ -113,75 +248,102 @@ namespace MisionBotanica.Level1
             var world = new GameObject("Level1_World");
 
             // Ambient leaves drifting across the grey planet
-            GameAssets.CreateAmbientLeaves(world.transform, new Vector3(25f, 8.5f, 0f), 65f);
+            GameAssets.CreateAmbientLeaves(world.transform, new Vector3(32f, 9f, 0f), 82f);
 
-            // --- ZONE 1 (x: -4 to 14): Flat learning zone, 3 water drops ---
+            // --- ZONE 1 (x: -4 to 14): Interactive Movement & First Water Drops ---
             CreatePlatform(world.transform, "Ground_Zone1", new Vector2(5f, -2.5f), new Vector2(20f, 2f), false);
+            CreateWorldSign(world.transform, new Vector2(0.8f, -0.3f), "① MUEVE LA SEMILLA\n[A / D] o [← / →]", UIFactory.YellowAccent);
             CreateCollectible(world.transform, CollectibleType.Water, new Vector2(3.5f, -0.7f));
             CreateCollectible(world.transform, CollectibleType.Water, new Vector2(7.0f, -0.7f));
             CreateCollectible(world.transform, CollectibleType.Water, new Vector2(10.5f, -0.7f));
             CreateTrigger(world.transform, new Vector2(12.2f, 0f), new Vector2(2f, 5f),
-                "¡Excelente! Ahora presiona [ESPACIO] para saltar la piedra y recoger luz solar.");
+                "PASO 2: Presiona [ESPACIO] para saltar las piedras y recoger los rayos de sol.");
 
-            // --- ZONE 2 (x: 15 to 31): Rocks to jump + low sunny platforms ---
-            CreatePlatform(world.transform, "Ground_Zone2", new Vector2(23f, -2.5f), new Vector2(16f, 2f), false);
-            CreateRock(world.transform, new Vector2(16.5f, -1.0f), 1.15f);
-            CreateCollectible(world.transform, CollectibleType.Sun, new Vector2(16.5f, 1.1f));
+            // --- ZONE 2 (x: 15 to 33): Rocks to jump + Low sunny platforms ---
+            CreatePlatform(world.transform, "Ground_Zone2", new Vector2(24f, -2.5f), new Vector2(18f, 2f), false);
+            CreateWorldSign(world.transform, new Vector2(14.6f, 0.2f), "② SALTA LA PIEDRA\n[ESPACIO] o [W]", UIFactory.YellowAccent);
+            firstRockTransform = CreateRock(world.transform, new Vector2(16.8f, -1.0f), 1.15f);
+            CreateCollectible(world.transform, CollectibleType.Sun, new Vector2(16.8f, 1.15f));
 
-            CreatePlatform(world.transform, "Plat_Sun1", new Vector2(21.5f, 0.2f), new Vector2(4.2f, 0.7f), true);
+            CreatePlatform(world.transform, "Plat_Sun1", new Vector2(21.5f, 0.2f), new Vector2(4.4f, 0.7f), true);
             CreateCollectible(world.transform, CollectibleType.Sun, new Vector2(21.5f, 1.4f));
 
-            CreateRock(world.transform, new Vector2(25.5f, -1.0f), 1.25f);
-            CreatePlatform(world.transform, "Plat_Sun2", new Vector2(28.0f, 1.4f), new Vector2(4.2f, 0.7f), true);
-            CreateCollectible(world.transform, CollectibleType.Sun, new Vector2(28.0f, 2.6f));
+            CreateRock(world.transform, new Vector2(25.8f, -1.0f), 1.25f);
+            CreatePlatform(world.transform, "Plat_Sun2", new Vector2(28.5f, 1.4f), new Vector2(4.4f, 0.7f), true);
+            CreateCollectible(world.transform, CollectibleType.Sun, new Vector2(28.5f, 2.6f));
 
-            CreateTrigger(world.transform, new Vector2(30.5f, 1f), new Vector2(2f, 6f),
-                "¡Genial! Pisa el hongo elástico amarillo para subir a las plataformas altas.");
+            CreateTrigger(world.transform, new Vector2(32.0f, 1f), new Vector2(2f, 6f),
+                "PASO 3: Pisa los hongos elásticos amarillos para subir a las plataformas altas y explorar.");
 
-            // --- ZONE 3 (x: 32 to 48): Bouncy mushrooms + gentle platforms + 2 more water drops + bonus sun ---
-            CreatePlatform(world.transform, "Ground_Zone3A", new Vector2(35.5f, -2.5f), new Vector2(7f, 2f), true);
-            CreateMushroom(world.transform, new Vector2(34.5f, -1.05f), 16.0f);
+            // --- ZONE 3 (x: 33 to 57): Bouncy mushrooms + Sunny garden plateaus (forgiving exploration) ---
+            CreatePlatform(world.transform, "Ground_Zone3A", new Vector2(36.5f, -2.5f), new Vector2(8f, 2f), true);
+            CreateWorldSign(world.transform, new Vector2(35.0f, 0.4f), "③ HONGO ELÁSTICO\n¡Písalo para rebotar!", UIFactory.GreenBright);
+            firstMushroomTransform = CreateMushroom(world.transform, new Vector2(35.5f, -1.05f), 16.0f);
 
-            CreatePlatform(world.transform, "Plat_High1", new Vector2(38.8f, 2.2f), new Vector2(4.8f, 0.7f), true);
-            CreateCollectible(world.transform, CollectibleType.Water, new Vector2(38.8f, 3.4f));
+            CreatePlatform(world.transform, "Plat_High1", new Vector2(39.8f, 2.2f), new Vector2(4.8f, 0.7f), true);
+            CreateCollectible(world.transform, CollectibleType.Water, new Vector2(39.8f, 3.4f));
 
-            CreatePlatform(world.transform, "Plat_High2", new Vector2(44.5f, 3.4f), new Vector2(5.2f, 0.7f), true);
-            CreateCollectible(world.transform, CollectibleType.Water, new Vector2(44.5f, 4.6f));
-            CreateCollectible(world.transform, CollectibleType.Sun, new Vector2(46.2f, 4.6f)); // Bonus extra!
+            CreatePlatform(world.transform, "Plat_High2", new Vector2(45.5f, 3.4f), new Vector2(5.2f, 0.7f), true);
+            CreateCollectible(world.transform, CollectibleType.Sun, new Vector2(45.5f, 4.6f));
 
-            // Safe lower path so player never gets stuck + second mushroom
-            CreatePlatform(world.transform, "Ground_Zone3B", new Vector2(44.5f, -2.5f), new Vector2(8f, 2f), true);
-            CreateMushroom(world.transform, new Vector2(42.5f, -1.05f), 16.5f);
+            CreatePlatform(world.transform, "Plat_High3", new Vector2(51.8f, 2.4f), new Vector2(5.2f, 0.7f), true);
+            CreateCollectible(world.transform, CollectibleType.Water, new Vector2(51.8f, 3.6f));
+            CreateCollectible(world.transform, CollectibleType.Sun, new Vector2(53.4f, 3.6f)); // Bonus extra!
 
-            // --- ZONE 4 (x: 49 to 59): Fertile Goal Zone + optional clearly signposted drought pit below ---
-            CreateTrigger(world.transform, new Vector2(49.5f, 1f), new Vector2(2f, 8f),
-                "¡Ya casi llegas! Cruza hacia el Hoyo Fértil brillante para germinar.");
+            // Forgiving lower path + second & third mushrooms so player can explore freely
+            CreatePlatform(world.transform, "Ground_Zone3B", new Vector2(47.5f, -2.5f), new Vector2(14f, 2f), true);
+            CreateMushroom(world.transform, new Vector2(43.5f, -1.05f), 16.5f);
+            CreateMushroom(world.transform, new Vector2(52.5f, -1.05f), 15.8f);
 
-            // Bridge directly to fertile hole (easy & safe!)
-            CreatePlatform(world.transform, "Ground_Goal", new Vector2(54.5f, -1.8f), new Vector2(9.5f, 2f), true);
-            CreateFertileGoal(world.transform, new Vector2(56.5f, -0.35f));
+            // Stepping stones leading smoothly to the Goal plateau
+            CreatePlatform(world.transform, "Plat_Bridge", new Vector2(58.5f, -1.4f), new Vector2(4.6f, 0.8f), true);
+            CreateCollectible(world.transform, CollectibleType.Water, new Vector2(58.5f, -0.1f));
 
-            // Invisible left/right walls so player cannot walk off map
+            // --- ZONE 4 (x: 61 to 73): Fertile Goal Zone + Clearly signposted exceptional Drought Pit ---
+            CreateTrigger(world.transform, new Vector2(60.8f, 1f), new Vector2(2f, 8f),
+                "PASO 4: ¡Último tramo! Entra al Hoyo Fértil brillante para germinar y pasar al Nivel 2.");
+
+            CreatePlatform(world.transform, "Ground_Goal", new Vector2(67.5f, -1.8f), new Vector2(10.5f, 2f), true);
+            CreateWorldSign(world.transform, new Vector2(69.2f, 1.3f), "④ HOYO FÉRTIL\n¡Meta del Nivel 1!", UIFactory.GreenBright);
+            fertileGoalTransform = CreateFertileGoal(world.transform, new Vector2(69.2f, -0.35f));
+
+            // Invisible left/right walls
             CreateBoundaryWall(world.transform, new Vector2(-5.2f, 4f));
-            CreateBoundaryWall(world.transform, new Vector2(60.0f, 4f));
+            CreateBoundaryWall(world.transform, new Vector2(73.8f, 4f));
 
             // Forgiving respawn safety net along zones 1-3 (zero penalty!)
             var safeNet = new GameObject("SafeRespawnNet");
             safeNet.transform.SetParent(world.transform);
-            safeNet.transform.position = new Vector2(22f, -6.5f);
+            safeNet.transform.position = new Vector2(26f, -6.5f);
             var safeCol = safeNet.AddComponent<BoxCollider2D>();
-            safeCol.size = new Vector2(56f, 1.5f);
+            safeCol.size = new Vector2(64f, 1.5f);
             safeCol.isTrigger = true;
             var safeZone = safeNet.AddComponent<SafeRespawnZone>();
             safeZone.OnSoftFall = () =>
             {
-                SetBanner("¡Sin problema! Volviste a terreno seguro sin perder puntos.");
+                SetBanner("¡Sin penalización! Volviste automáticamente a terreno seguro.");
             };
 
-            // Exceptional Drought Pit tucked far down past x=50 (only if player deliberately jumps off the far cliff)
-            CreateDroughtPit(world.transform, new Vector2(54.5f, -7.2f), new Vector2(10f, 1.2f));
+            // Clearly signposted Exceptional Drought Pit below the final gap (rare Game Over verification)
+            CreateWorldSign(world.transform, new Vector2(62.2f, -4.4f), "⚠ GRIETA DE SEQUÍA\n(Zona Game Over)", UIFactory.RedDanger);
+            CreateDroughtPit(world.transform, new Vector2(66.5f, -7.2f), new Vector2(14f, 1.2f));
 
-            // Spawn Seed Player
+            // Bouncing objective arrow
+            var arrowGo = new GameObject("ObjectiveArrow");
+            arrowGo.transform.SetParent(world.transform);
+            objectiveArrow = arrowGo.transform;
+            objectiveArrowText = arrowGo.AddComponent<TextMesh>();
+            objectiveArrowText.text = "▼ AGUA";
+            objectiveArrowText.fontSize = 40;
+            objectiveArrowText.characterSize = 0.085f;
+            objectiveArrowText.anchor = TextAnchor.MiddleCenter;
+            objectiveArrowText.alignment = TextAlignment.Center;
+            objectiveArrowText.fontStyle = FontStyle.Bold;
+            objectiveArrowText.color = UIFactory.YellowAccent;
+            var arrowMr = arrowGo.GetComponent<MeshRenderer>();
+            if (arrowMr != null) arrowMr.sortingOrder = 55;
+
+            // Spawn Seed Player + floating live tutorial prompt
             CreatePlayer(world.transform, new Vector2(-1.5f, -0.5f));
         }
 
@@ -201,20 +363,53 @@ namespace MisionBotanica.Level1
             sr.sprite = GameAssets.GetSprite("seed_player");
             sr.sortingOrder = 20;
 
+            // Floating upright tutorial prompt above the seed
+            var hintGo = new GameObject("SeedFloatingHint");
+            hintGo.transform.SetParent(parent);
+            seedFloatingHint = hintGo.AddComponent<TextMesh>();
+            seedFloatingHint.fontSize = 36;
+            seedFloatingHint.characterSize = 0.075f;
+            seedFloatingHint.anchor = TextAnchor.MiddleCenter;
+            seedFloatingHint.alignment = TextAlignment.Center;
+            seedFloatingHint.fontStyle = FontStyle.Bold;
+            seedFloatingHint.color = UIFactory.YellowAccent;
+            var hmr = hintGo.GetComponent<MeshRenderer>();
+            if (hmr != null) hmr.sortingOrder = 55;
+
             player = go.AddComponent<SeedPlayerController>();
             player.Initialize(visual.transform);
 
             player.OnMovedFirstTime = () =>
             {
                 movedDone = true;
+                FloatingPopup.Spawn(player.transform.position, "✓ ¡Movimiento listo!", UIFactory.GreenBright);
+                AudioManager.EnsureInstance().PlaySfx("sfx_ui_click", 1.2f);
                 UpdateHUD();
             };
 
             player.OnJumpedFirstTime = () =>
             {
                 jumpedDone = true;
+                FloatingPopup.Spawn(player.transform.position, "✓ ¡Salto listo!", UIFactory.GreenBright);
                 UpdateHUD();
             };
+        }
+
+        private void CreateWorldSign(Transform parent, Vector2 pos, string text, Color color)
+        {
+            var go = new GameObject("WorldSign");
+            go.transform.SetParent(parent);
+            go.transform.position = pos;
+            var tm = go.AddComponent<TextMesh>();
+            tm.text = text;
+            tm.fontSize = 34;
+            tm.characterSize = 0.072f;
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.alignment = TextAlignment.Center;
+            tm.fontStyle = FontStyle.Bold;
+            tm.color = color;
+            var mr = go.GetComponent<MeshRenderer>();
+            if (mr != null) mr.sortingOrder = 14;
         }
 
         private void CreatePlatform(Transform parent, string name, Vector2 pos, Vector2 size, bool fertile)
@@ -233,7 +428,7 @@ namespace MisionBotanica.Level1
             col.size = size;
         }
 
-        private void CreateRock(Transform parent, Vector2 pos, float scale)
+        private Transform CreateRock(Transform parent, Vector2 pos, float scale)
         {
             var go = new GameObject("RockObstacle");
             go.transform.SetParent(parent);
@@ -246,9 +441,10 @@ namespace MisionBotanica.Level1
 
             var col = go.AddComponent<CircleCollider2D>();
             col.radius = 0.44f;
+            return go.transform;
         }
 
-        private void CreateMushroom(Transform parent, Vector2 pos, float bounceForce)
+        private Transform CreateMushroom(Transform parent, Vector2 pos, float bounceForce)
         {
             var go = new GameObject("BounceMushroom");
             go.transform.SetParent(parent);
@@ -267,10 +463,19 @@ namespace MisionBotanica.Level1
             mush.bounceForce = bounceForce;
             mush.OnBounced = () =>
             {
-                bouncedDone = true;
+                if (!bouncedDone)
+                {
+                    bouncedDone = true;
+                    FloatingPopup.Spawn(pos, "✓ ¡Rebote +25!", UIFactory.YellowAccent);
+                }
+                else
+                {
+                    FloatingPopup.Spawn(pos, "+25", UIFactory.YellowAccent);
+                }
                 score += 25;
                 UpdateHUD();
             };
+            return go.transform;
         }
 
         private void CreateCollectible(Transform parent, CollectibleType type, Vector2 pos)
@@ -292,6 +497,7 @@ namespace MisionBotanica.Level1
             item.itemType = type;
             item.pointValue = type == CollectibleType.Water ? 100 : 120;
             item.OnCollected = HandleCollectible;
+            activeCollectibles.Add(item);
         }
 
         private void CreateTrigger(Transform parent, Vector2 pos, Vector2 size, string message)
@@ -309,7 +515,7 @@ namespace MisionBotanica.Level1
             trig.OnEntered = SetBanner;
         }
 
-        private void CreateFertileGoal(Transform parent, Vector2 pos)
+        private Transform CreateFertileGoal(Transform parent, Vector2 pos)
         {
             var go = new GameObject("FertileHoleGoal");
             go.transform.SetParent(parent);
@@ -326,6 +532,7 @@ namespace MisionBotanica.Level1
 
             var goal = go.AddComponent<FertileHoleGoal>();
             goal.OnReached = HandleReachedGoal;
+            return go.transform;
         }
 
         private void CreateDroughtPit(Transform parent, Vector2 pos, Vector2 size)
@@ -363,18 +570,24 @@ namespace MisionBotanica.Level1
 
             // Top HUD bar
             var topBar = UIFactory.CreatePanel(canvas.transform, "TopHUD", UIFactory.PanelDark, new Vector2(0, 1), new Vector2(1, 1), new Vector2(16, -74), new Vector2(-16, -12));
-            UIFactory.CreateFixedText(topBar, "LvlName", "NIVEL 1: EXPLORACIÓN", 20, UIFactory.GreenBright, new Vector2(280, 40), new Vector2(-460, 0), TextAnchor.MiddleLeft, FontStyle.Bold);
+            UIFactory.CreateFixedText(topBar, "LvlName", "NIVEL 1: EXPLORACIÓN", 20, UIFactory.GreenBright, new Vector2(270, 40), new Vector2(-465, 0), TextAnchor.MiddleLeft, FontStyle.Bold);
             hudWaterText = UIFactory.CreateFixedText(topBar, "Water", "Agua: 0/5", 20, UIFactory.BlueAccent, new Vector2(150, 40), new Vector2(-210, 0), TextAnchor.MiddleCenter, FontStyle.Bold);
-            hudSunText = UIFactory.CreateFixedText(topBar, "Sun", "Sol: 0/3", 20, UIFactory.YellowAccent, new Vector2(140, 40), new Vector2(-55, 0), TextAnchor.MiddleCenter, FontStyle.Bold);
+            hudSunText = UIFactory.CreateFixedText(topBar, "Sun", "Sol: 0/4", 20, UIFactory.YellowAccent, new Vector2(140, 40), new Vector2(-55, 0), TextAnchor.MiddleCenter, FontStyle.Bold);
             hudScoreText = UIFactory.CreateFixedText(topBar, "Score", "Puntaje: 0", 20, Color.white, new Vector2(180, 40), new Vector2(115, 0), TextAnchor.MiddleCenter, FontStyle.Bold);
             hudTimeText = UIFactory.CreateFixedText(topBar, "Time", "Tiempo: 00:00", 19, new Color(0.85f, 0.90f, 0.88f), new Vector2(170, 40), new Vector2(305, 0), TextAnchor.MiddleCenter);
 
             UIFactory.CreateButton(topBar, "BtnPause", "Pausa [Esc]", new Vector2(140, 40), new Vector2(515, 0), UIFactory.GreyMuted, PauseGame, 16);
 
-            // Guided Mission Checklist card (top-left)
-            var missionCard = UIFactory.CreatePanel(canvas.transform, "MissionCard", UIFactory.PanelDark, new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -278), new Vector2(368, -86));
-            UIFactory.CreateFixedText(missionCard, "MTitle", "MISIONES GUIADAS", 16, UIFactory.YellowAccent, new Vector2(320, 26), new Vector2(0, 74), TextAnchor.MiddleLeft, FontStyle.Bold);
-            missionChecklistText = UIFactory.CreateFixedText(missionCard, "MList", "", 15, Color.white, new Vector2(326, 146), new Vector2(0, -14), TextAnchor.UpperLeft);
+            // Guided Tutorial & Mission Checklist card (top-left)
+            var missionCard = UIFactory.CreatePanel(canvas.transform, "MissionCard", UIFactory.PanelDark, new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -304), new Vector2(382, -86));
+            missionStepHeader = UIFactory.CreateFixedText(missionCard, "MTitle", "TUTORIAL INTERACTIVO · PASO 1/4", 15, UIFactory.YellowAccent, new Vector2(342, 26), new Vector2(0, 88), TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            // Progress bar inside tutorial card
+            var barBg = UIFactory.CreateCenteredPanel(missionCard, "ProgBg", new Color(0.09f, 0.12f, 0.14f, 1f), new Vector2(342, 12), new Vector2(0, 62));
+            var fillRt = UIFactory.CreatePanel(barBg, "ProgFill", UIFactory.GreenBright, Vector2.zero, new Vector2(0f, 1f), new Vector2(2, 2), new Vector2(-2, -2), true);
+            missionProgressFill = fillRt.GetComponent<Image>();
+
+            missionChecklistText = UIFactory.CreateFixedText(missionCard, "MList", "", 15, Color.white, new Vector2(342, 148), new Vector2(0, -24), TextAnchor.UpperLeft);
 
             // Live Interactive Key Badges (top-right)
             var keysCard = UIFactory.CreatePanel(canvas.transform, "KeysCard", UIFactory.PanelDark, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-300, -172), new Vector2(-16, -86));
@@ -387,10 +600,10 @@ namespace MisionBotanica.Level1
             keyJumpLabel = UIFactory.CreateText(kb2, "Lbl", "[ESPACIO]\nSaltar", 14, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
 
             // Bottom tutorial banner
-            var banner = UIFactory.CreatePanel(canvas.transform, "TutorialBanner", UIFactory.PanelDark, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-460, 16), new Vector2(460, 72));
-            tutorialBannerText = UIFactory.CreateText(banner, "BannerText", "", 19, UIFactory.YellowAccent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            var banner = UIFactory.CreatePanel(canvas.transform, "TutorialBanner", UIFactory.PanelDark, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-485, 16), new Vector2(485, 74));
+            tutorialBannerText = UIFactory.CreateText(banner, "BannerText", "", 18, UIFactory.YellowAccent, TextAnchor.MiddleCenter, FontStyle.Bold);
 
-            // Shared modals (Pause, Options, Level Complete, Game Over)
+            // Shared modals
             var modalGo = new GameObject("LevelModals");
             modals = modalGo.AddComponent<LevelModalController>();
             modals.Initialize(canvas, 1, ResumeGame, () => SceneManager.LoadScene(SceneNames.Level1));
@@ -398,14 +611,19 @@ namespace MisionBotanica.Level1
 
         private void HandleCollectible(CollectibleItem item)
         {
+            activeCollectibles.Remove(item);
             score += item.pointValue;
+
+            Color popColor = item.itemType == CollectibleType.Water ? UIFactory.BlueAccent : UIFactory.YellowAccent;
+            FloatingPopup.Spawn(item.transform.position, "+" + item.pointValue, popColor);
+
             if (item.itemType == CollectibleType.Water)
             {
                 waterCount++;
                 if (waterCount >= 3 && !waterMissionDone)
                 {
                     waterMissionDone = true;
-                    SetBanner("¡Misión de agua lista! Sigue adelante para saltar piedras y recoger sol.");
+                    SetBanner("¡Misión 1 completada ✓! Ahora salta las piedras con [ESPACIO] y junta luz solar.");
                 }
             }
             else
@@ -414,7 +632,7 @@ namespace MisionBotanica.Level1
                 if (sunCount >= TargetSun && !sunMissionDone)
                 {
                     sunMissionDone = true;
-                    SetBanner("¡Rayos solares absorbidos! Rebota en el hongo hacia el Hoyo Fértil.");
+                    SetBanner("¡Rayos solares absorbidos ✓! Rebota en el hongo amarillo y avanza al Hoyo Fértil.");
                 }
             }
 
@@ -427,13 +645,14 @@ namespace MisionBotanica.Level1
 
             if (waterCount < 3 || sunCount < 1)
             {
-                SetBanner("Antes de germinar, recoge al menos 3 gotas de agua y 1 rayo de sol.");
+                SetBanner("Antes de germinar, completa al menos 3 gotas de agua y 1 rayo de sol.");
                 return;
             }
 
             state = GameState.LevelComplete;
             player.SetControlEnabled(false);
-            score += 300; // Germination bonus
+            score += 300;
+            FloatingPopup.Spawn(player.transform.position, "¡GERMINACIÓN +300!", UIFactory.GreenBright, 1.3f);
             GameAssets.SpawnBurst(player.transform.position, UIFactory.GreenBright, 32, "leaf_particle", 5f);
             GameAssets.SpawnBurst(player.transform.position, UIFactory.YellowAccent, 24, "circle_soft", 4.2f);
             UpdateHUD();
@@ -441,7 +660,7 @@ namespace MisionBotanica.Level1
             modals.ShowLevelComplete(
                 score,
                 elapsedSeconds,
-                "¡La semilla encontró suelo fértil y comenzó a brotar!\nEl planeta gris empieza a recuperar su color."
+                "¡La semilla completó su exploración y comenzó a germinar!\nEl planeta gris empieza a recuperar su color."
             );
         }
 
@@ -493,13 +712,28 @@ namespace MisionBotanica.Level1
                 keyJumpLabel.text = jumpedDone ? "✓ [ESPACIO]\n¡Listo!" : "[ESPACIO]\nSaltar";
             }
 
+            bool m1 = movedDone && waterCount >= 3;
+            bool m2 = jumpedDone && sunCount >= TargetSun;
+            bool m3 = bouncedDone;
+            bool m4 = state == GameState.LevelComplete;
+            int doneCount = (m1 ? 1 : 0) + (m2 ? 1 : 0) + (m3 ? 1 : 0) + (m4 ? 1 : 0);
+            int currentStep = Mathf.Min(4, doneCount + 1);
+
+            if (missionStepHeader != null)
+                missionStepHeader.text = m4
+                    ? "TUTORIAL INTERACTIVO · ¡COMPLETADO!"
+                    : "TUTORIAL INTERACTIVO · PASO " + currentStep + "/4";
+
+            if (missionProgressFill != null)
+                missionProgressFill.rectTransform.anchorMax = new Vector2(doneCount / 4f, 1f);
+
             if (missionChecklistText != null)
             {
                 missionChecklistText.text =
-                    (waterCount >= 3 ? "✓ " : "○ ") + "1. Recoge 3 gotas de agua (" + Mathf.Min(waterCount, 3) + "/3)\n" +
-                    (jumpedDone && sunCount >= TargetSun ? "✓ " : "○ ") + "2. Salta piedras y junta Sol (" + Mathf.Min(sunCount, TargetSun) + "/" + TargetSun + ")\n" +
-                    (bouncedDone ? "✓ " : "○ ") + "3. Rebota en un hongo elástico\n" +
-                    (state == GameState.LevelComplete ? "✓ " : "○ ") + "4. Llega al Hoyo Fértil y germina";
+                    (m1 ? "✓ " : "▶ ") + "1. Muévete y recoge 3 gotas (" + Mathf.Min(waterCount, 3) + "/3)\n" +
+                    (m2 ? "✓ " : (m1 ? "▶ " : "○ ")) + "2. Salta piedras y junta Sol (" + Mathf.Min(sunCount, TargetSun) + "/" + TargetSun + ")\n" +
+                    (m3 ? "✓ " : (m2 ? "▶ " : "○ ")) + "3. Rebota en un hongo elástico\n" +
+                    (m4 ? "✓ " : (m3 ? "▶ " : "○ ")) + "4. Llega al Hoyo Fértil y germina";
             }
         }
     }
