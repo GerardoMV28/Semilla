@@ -24,6 +24,7 @@ namespace MisionBotanica.Level1
         private bool hasMoved;
         private bool hasJumped;
         private bool controlEnabled = true;
+        private float touchHorizontal;
 
         private Vector3 lastSafePosition;
         private Vector3 baseVisualScale = Vector3.one;
@@ -41,6 +42,17 @@ namespace MisionBotanica.Level1
                 baseVisualScale = visualTransform.localScale;
 
             lastSafePosition = transform.position;
+        }
+
+        public void SetTouchHorizontal(float dir)
+        {
+            touchHorizontal = Mathf.Clamp(dir, -1f, 1f);
+        }
+
+        public void RequestTouchJump()
+        {
+            if (!controlEnabled) return;
+            jumpBufferCounter = jumpBufferTime;
         }
 
         public void SetControlEnabled(bool enabled)
@@ -79,7 +91,7 @@ namespace MisionBotanica.Level1
         {
             if (!controlEnabled) return;
 
-            float moveInput = Input.GetAxisRaw("Horizontal");
+            float moveInput = Mathf.Clamp(Input.GetAxisRaw("Horizontal") + touchHorizontal, -1f, 1f);
             if (!hasMoved && Mathf.Abs(moveInput) > 0.1f)
             {
                 hasMoved = true;
@@ -146,7 +158,7 @@ namespace MisionBotanica.Level1
         private void FixedUpdate()
         {
             if (!controlEnabled || rb == null) return;
-            float moveInput = Input.GetAxisRaw("Horizontal");
+            float moveInput = Mathf.Clamp(Input.GetAxisRaw("Horizontal") + touchHorizontal, -1f, 1f);
             float targetVx = moveInput * moveSpeed;
             float accel = isGrounded ? 18f : 11f;
             float newVx = Mathf.Lerp(rb.velocity.x, targetVx, Time.fixedDeltaTime * accel);

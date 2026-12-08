@@ -58,6 +58,11 @@ namespace MisionBotanica.Level1
         private Text keyMoveLabel;
         private Text keyJumpLabel;
 
+        // On-screen multi-touch controls for mobile & tablets
+        private TouchHoldButton touchLeftBtn;
+        private TouchHoldButton touchRightBtn;
+        private TouchHoldButton touchJumpBtn;
+
         // Colors for world progression (grey -> spring sage)
         private readonly Color skyStart = new Color(0.27f, 0.30f, 0.34f, 1f);
         private readonly Color skyVibrant = new Color(0.35f, 0.58f, 0.49f, 1f);
@@ -88,6 +93,14 @@ namespace MisionBotanica.Level1
                 elapsedSeconds += Time.deltaTime;
                 if (hudTimeText != null)
                     hudTimeText.text = "Tiempo: " + UIFactory.FormatTime(elapsedSeconds);
+
+                if (player != null)
+                {
+                    float touchDir = 0f;
+                    if (touchLeftBtn != null && touchLeftBtn.IsPressed) touchDir -= 1f;
+                    if (touchRightBtn != null && touchRightBtn.IsPressed) touchDir += 1f;
+                    player.SetTouchHorizontal(touchDir);
+                }
 
                 UpdateInWorldTutorialGuides();
             }
@@ -599,9 +612,19 @@ namespace MisionBotanica.Level1
             keyJumpBadge = kb2.GetComponent<Image>();
             keyJumpLabel = UIFactory.CreateText(kb2, "Lbl", "[ESPACIO]\nSaltar", 14, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
 
-            // Bottom tutorial banner
-            var banner = UIFactory.CreatePanel(canvas.transform, "TutorialBanner", UIFactory.PanelDark, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-485, 16), new Vector2(485, 74));
-            tutorialBannerText = UIFactory.CreateText(banner, "BannerText", "", 18, UIFactory.YellowAccent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            // Bottom tutorial banner (centered cleanly between touch buttons)
+            var banner = UIFactory.CreatePanel(canvas.transform, "TutorialBanner", UIFactory.PanelDark, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-360, 16), new Vector2(360, 80));
+            tutorialBannerText = UIFactory.CreateText(banner, "BannerText", "", 17, UIFactory.YellowAccent, TextAnchor.MiddleCenter, FontStyle.Bold);
+
+            // Multi-touch controls (bottom-left: Left/Right, bottom-right: Jump)
+            Color padColor = new Color(0.18f, 0.24f, 0.29f, 0.84f);
+            touchLeftBtn = TouchHoldButton.Create(canvas.transform, "TouchLeft", "◀", new Vector2(94, 84), new Vector2(0, 0), new Vector2(68, 58), padColor, 34);
+            touchRightBtn = TouchHoldButton.Create(canvas.transform, "TouchRight", "▶", new Vector2(94, 84), new Vector2(0, 0), new Vector2(176, 58), padColor, 34);
+            touchJumpBtn = TouchHoldButton.Create(canvas.transform, "TouchJump", "▲\nSALTAR", new Vector2(130, 88), new Vector2(1, 0), new Vector2(-84, 60), new Color(0.30f, 0.68f, 0.34f, 0.88f), 20, () =>
+            {
+                if (state == GameState.Playing && player != null)
+                    player.RequestTouchJump();
+            });
 
             // Shared modals
             var modalGo = new GameObject("LevelModals");

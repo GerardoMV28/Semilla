@@ -71,6 +71,11 @@ namespace MisionBotanica.Level2
         private bool tutSwitchedAura;
         private bool tutFirstCatch;
 
+        // Multi-touch buttons for mobile
+        private TouchHoldButton touchLeftBtn;
+        private TouchHoldButton touchRightBtn;
+        private TouchHoldButton touchPulseBtn;
+
         private readonly Color skyStart = new Color(0.24f, 0.27f, 0.30f, 1f);
         private readonly Color skyEnd = new Color(0.28f, 0.50f, 0.44f, 1f);
 
@@ -211,13 +216,23 @@ namespace MisionBotanica.Level2
 
             UIFactory.CreateButton(topBar, "BtnPause", "Pausa [Esc]", new Vector2(125, 40), new Vector2(525, 0), UIFactory.GreyMuted, PauseGame, 15);
 
-            // Bottom Touch & Keyboard Absorption Selector Bar
-            var bottomBar = UIFactory.CreatePanel(canvas.transform, "AmmoBar", UIFactory.PanelDark, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-430, 12), new Vector2(430, 88));
-            UIFactory.CreateFixedText(bottomBar, "Tip", "Mueve la semilla con ← → / A D o arrastrando (Touch) · Elige aura [1][2][3] · Esquiva SMOG y PLAGA", 14, new Color(0.88f, 0.92f, 0.89f), new Vector2(820, 22), new Vector2(0, 24));
+            // Bottom Touch & Keyboard Absorption Selector Bar (compact so left/right touch pads sit cleanly on the sides)
+            var bottomBar = UIFactory.CreatePanel(canvas.transform, "AmmoBar", UIFactory.PanelDark, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-360, 12), new Vector2(360, 88));
+            UIFactory.CreateFixedText(bottomBar, "Tip", "Mueve con ← → / Touch · Elige aura [1][2][3] · Esquiva SMOG y PLAGA", 14, new Color(0.88f, 0.92f, 0.89f), new Vector2(690, 22), new Vector2(0, 24));
 
-            ammoButtonsBg[0] = CreateAmmoChoice(bottomBar, "[1] Absorber AGUA", new Vector2(-260, -12), ElementKind.Agua, UIFactory.BlueAccent);
-            ammoButtonsBg[1] = CreateAmmoChoice(bottomBar, "[2] Absorber SOL", new Vector2(0, -12), ElementKind.Sol, UIFactory.YellowAccent);
-            ammoButtonsBg[2] = CreateAmmoChoice(bottomBar, "[3] Absorber TIERRA", new Vector2(260, -12), ElementKind.Tierra, new Color(0.68f, 0.45f, 0.32f, 1f));
+            ammoButtonsBg[0] = CreateAmmoChoice(bottomBar, "[1] AGUA", new Vector2(-225, -12), ElementKind.Agua, UIFactory.BlueAccent);
+            ammoButtonsBg[1] = CreateAmmoChoice(bottomBar, "[2] SOL", new Vector2(0, -12), ElementKind.Sol, UIFactory.YellowAccent);
+            ammoButtonsBg[2] = CreateAmmoChoice(bottomBar, "[3] TIERRA", new Vector2(225, -12), ElementKind.Tierra, new Color(0.68f, 0.45f, 0.32f, 1f));
+
+            // Multi-touch Left / Right + Upward Root Pulse buttons on bottom corners
+            Color padColor = new Color(0.18f, 0.24f, 0.29f, 0.84f);
+            touchLeftBtn = TouchHoldButton.Create(canvas.transform, "TouchLeft", "◀", new Vector2(84, 76), new Vector2(0, 0), new Vector2(56, 50), padColor, 32);
+            touchRightBtn = TouchHoldButton.Create(canvas.transform, "TouchRight", "▶", new Vector2(84, 76), new Vector2(0, 0), new Vector2(150, 50), padColor, 32);
+            touchPulseBtn = TouchHoldButton.Create(canvas.transform, "TouchPulse", "▲\nRAÍZ", new Vector2(106, 76), new Vector2(1, 0), new Vector2(-68, 50), new Color(0.30f, 0.68f, 0.34f, 0.88f), 18, () =>
+            {
+                if (state == GameState.Playing && !inEducationalReload && shootCooldown <= 0f)
+                    TryLaunchUpwardPulse();
+            });
 
             // Interactive mini-tutorial strip just under Top HUD (auto-hides once player masters all 3 actions!)
             var tutRt = UIFactory.CreatePanel(canvas.transform, "QuickTutStrip", new Color(0.12f, 0.17f, 0.21f, 0.88f), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-420, -116), new Vector2(420, -80));
@@ -243,7 +258,7 @@ namespace MisionBotanica.Level2
 
         private Image CreateAmmoChoice(Transform parent, string label, Vector2 pos, ElementKind kind, Color baseColor)
         {
-            var btn = UIFactory.CreateButton(parent, "Ammo_" + kind, label, new Vector2(236, 40), pos, baseColor, () => SelectAmmo(kind), 16);
+            var btn = UIFactory.CreateButton(parent, "Ammo_" + kind, label, new Vector2(204, 40), pos, baseColor, () => SelectAmmo(kind), 17);
             return btn.GetComponent<Image>();
         }
 
@@ -296,8 +311,12 @@ namespace MisionBotanica.Level2
             Vector3 pos = plantTransform.position;
             float prevX = pos.x;
 
-            // 1. Keyboard movement (Arrow Left/Right or A/D)
-            float h = Input.GetAxisRaw("Horizontal");
+            // 1. Keyboard + on-screen touch button movement (Arrow Left/Right, A/D, or ◀ / ▶ buttons)
+            float touchDir = 0f;
+            if (touchLeftBtn != null && touchLeftBtn.IsPressed) touchDir -= 1f;
+            if (touchRightBtn != null && touchRightBtn.IsPressed) touchDir += 1f;
+
+            float h = Mathf.Clamp(Input.GetAxisRaw("Horizontal") + touchDir, -1f, 1f);
             if (Mathf.Abs(h) > 0.05f)
             {
                 pos.x = Mathf.Clamp(pos.x + h * MoveSpeed * Time.deltaTime, MinX, MaxX);

@@ -18,10 +18,10 @@ El juego utiliza un esquema unificado de **Teclado y Mouse** en los tres niveles
 
 | Acción | Control |
 | :--- | :--- |
-| Mover la semilla / brote (Nivel 1 y Nivel 2) | `←` / `→` o `A` / `D` (y arrastrar con Mouse / Touch en Nivel 2) |
-| Saltar (Nivel 1) | `Espacio` / `W` / `↑` |
-| Elegir aura de absorción (Nivel 2) | `1` Agua · `2` Sol · `3` Tierra (o clic/touch en los botones del HUD) |
-| Pulso de raíz hacia arriba opcional (Nivel 2) | `Espacio` |
+| Mover la semilla / brote (Nivel 1 y Nivel 2) | `←` / `→`, `A` / `D` o botones táctiles `◀` `▶` (y arrastre Touch en Nivel 2) |
+| Saltar (Nivel 1) | `Espacio` / `W` / `↑` o botón táctil `▲ SALTAR` |
+| Elegir aura de absorción (Nivel 2) | `1` Agua · `2` Sol · `3` Tierra (o botones táctiles del HUD) |
+| Pulso de raíz hacia arriba opcional (Nivel 2) | `Espacio` o botón táctil `▲ RAÍZ` |
 | Intercambiar piezas (Nivel 3) | `Arrastrar y soltar` o `Clic izquierdo` en dos piezas |
 | Guía y pistas (Nivel 3) | Botones en HUD (*Ver Guía*, *Pedir Pista*, *Validar Conexiones*) |
 | Pausar / Reanudar | `Esc` o `P` |
