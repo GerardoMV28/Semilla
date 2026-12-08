@@ -9,25 +9,33 @@ using MisionBotanica.UI;
 namespace MisionBotanica.Level2
 {
     /// <summary>
-    /// Level 2 - Zona de Fuego:
-    /// The sprouted plant shoots matching element roots ([1] Agua, [2] Sol, [3] Tierra)
-    /// at falling/zigzagging/patrolling targets while avoiding distractors (Smog & Plaga).
-    /// Limited ammo in HUD, educational "reload" mini-pause on mistakes, clear win/lose states.
+    /// Level 2 - Zona de Fuego (Atrapa y Crece):
+    /// Move the seed/sprout horizontally with Arrow keys, A/D, or Touch/Mouse drag so falling
+    /// Agua, Sol, and Tierra land directly on it while dodging distractors (Smog & Plaga).
+    /// Select the matching absorption root ([1] Agua, [2] Sol, [3] Tierra) — or press Space to
+    /// launch an upward root pulse — using limited root energy shown in the HUD.
+    /// Every correct catch visibly grows the seed into a sprout, young plant, and blooming flower!
     /// </summary>
     public class Level2Manager : MonoBehaviour
     {
         private const int TargetHitsToWin = 10;
         private const int InitialAmmo = 18;
-        private const int MaxHealth = 3;
+        private const int MaxHealth = 4;
+        private const float MoveSpeed = 8.6f;
+        private const float MinX = -6.5f;
+        private const float MaxX = 6.5f;
 
         private GameState state = GameState.Playing;
         private LevelModalController modals;
         private Camera mainCam;
 
+        // Movable growing seed/plant references
         private Transform plantTransform;
-        private LineRenderer aimLine;
-        private Vector2 aimDirection = Vector2.up;
-        private float keyboardAimAngle = 90f;
+        private SpriteRenderer plantRenderer;
+        private SpriteRenderer auraRenderer;
+        private SpriteRenderer topBloomRenderer;
+        private float currentVisualScale = 0.90f;
+        private float bounceAnim;
 
         private ElementKind selectedAmmo = ElementKind.Agua;
         private int ammoRemaining = InitialAmmo;
@@ -35,7 +43,7 @@ namespace MisionBotanica.Level2
         private int health = MaxHealth;
         private int score;
         private float elapsedSeconds;
-        private float spawnTimer = 0.8f;
+        private float spawnTimer = 0.75f;
         private float shootCooldown;
         private int activeProjectiles;
 
@@ -49,6 +57,7 @@ namespace MisionBotanica.Level2
         private Text hudAmmoText;
         private Text hudProgressText;
         private Text hudHealthText;
+        private Text hudStageText;
         private Text hudTimeText;
         private Image[] ammoButtonsBg = new Image[3];
         private GameObject reloadOverlay;
@@ -56,7 +65,7 @@ namespace MisionBotanica.Level2
         private Text reloadCountdownText;
 
         private readonly Color skyStart = new Color(0.24f, 0.27f, 0.30f, 1f);
-        private readonly Color skyEnd = new Color(0.28f, 0.45f, 0.38f, 1f);
+        private readonly Color skyEnd = new Color(0.28f, 0.50f, 0.44f, 1f);
 
         private void Start()
         {
@@ -68,6 +77,7 @@ namespace MisionBotanica.Level2
             BuildArena();
             BuildHUDAndModals();
             SelectAmmo(ElementKind.Agua);
+            UpdatePlantGrowthVisual(playBurst: false);
             UpdateHUD();
         }
 
@@ -81,7 +91,6 @@ namespace MisionBotanica.Level2
 
             if (state != GameState.Playing) return;
 
-            // Educational reload mini-pause countdown
             if (inEducationalReload)
             {
                 reloadTimer -= Time.unscaledDeltaTime;
@@ -97,13 +106,13 @@ namespace MisionBotanica.Level2
 
             elapsedSeconds += Time.deltaTime;
             if (hudTimeText != null)
-                hudTimeText.text = "Tiempo: " + UIFactory.FormatTime(elapsedSeconds);
+                hudTimeText.text = UIFactory.FormatTime(elapsedSeconds);
 
             HandleAmmoSelectionInput();
-            UpdateAimAndShooting();
+            UpdatePlantMovementAndOptionalPulse();
             UpdateSpawning();
 
-            // Background becomes greener as the plant absorbs more elements
+            // Background transitions from grey toward vibrant green-teal as the plant grows
             float prog = Mathf.Clamp01(hitsCorrect / (float)TargetHitsToWin);
             if (mainCam != null)
                 mainCam.backgroundColor = Color.Lerp(mainCam.backgroundColor, Color.Lerp(skyStart, skyEnd, prog), Time.deltaTime * 2f);
@@ -130,36 +139,53 @@ namespace MisionBotanica.Level2
             var arena = new GameObject("Level2_Arena");
             GameAssets.CreateAmbientLeaves(arena.transform, new Vector3(0f, 6.2f, 0f), 18f);
 
-            // Fertile base strip
+            // Fertile soil strip along bottom
             var ground = new GameObject("ArenaGround");
             ground.transform.SetParent(arena.transform);
-            ground.transform.position = new Vector3(0f, -4.5f, 0f);
+            ground.transform.position = new Vector3(0f, -4.55f, 0f);
             var gSr = ground.AddComponent<SpriteRenderer>();
             gSr.sprite = GameAssets.GetSprite("tile_ground_green");
             gSr.drawMode = SpriteDrawMode.Tiled;
             gSr.size = new Vector2(22f, 1.8f);
             gSr.sortingOrder = 2;
 
-            // Sprouted plant shooter at center bottom
-            var plantGo = new GameObject("PlantShooter");
+            // Movable seed/sprout catcher
+            var plantGo = new GameObject("MovableSeedPlant");
             plantGo.transform.SetParent(arena.transform);
-            plantGo.transform.position = new Vector3(0f, -3.25f, 0f);
-            plantGo.transform.localScale = new Vector3(1.15f, 1.15f, 1f);
-            var pSr = plantGo.AddComponent<SpriteRenderer>();
-            pSr.sprite = GameAssets.GetSprite("plant_shooter");
-            pSr.sortingOrder = 15;
+            plantGo.transform.position = new Vector3(0f, -3.15f, 0f);
             plantTransform = plantGo.transform;
 
-            // Aim dotted/soft line
-            var lineGo = new GameObject("AimLine");
-            lineGo.transform.SetParent(plantGo.transform, false);
-            aimLine = lineGo.AddComponent<LineRenderer>();
-            aimLine.positionCount = 2;
-            aimLine.startWidth = 0.09f;
-            aimLine.endWidth = 0.03f;
-            aimLine.sortingOrder = 12;
-            var shader = Shader.Find("Sprites/Default");
-            if (shader != null) aimLine.material = new Material(shader);
+            var rb = plantGo.AddComponent<Rigidbody2D>();
+            rb.isKinematic = true;
+
+            var col = plantGo.AddComponent<CircleCollider2D>();
+            col.radius = 0.68f;
+            col.isTrigger = true;
+
+            var catcher = plantGo.AddComponent<PlantCatcherTrigger>();
+            catcher.OnCaughtTarget = HandleCaughtDirectly;
+
+            // Colored absorption aura behind the seed/sprout
+            var auraGo = new GameObject("AbsorptionAura");
+            auraGo.transform.SetParent(plantGo.transform, false);
+            auraGo.transform.localScale = new Vector3(2.3f, 2.3f, 1f);
+            auraRenderer = auraGo.AddComponent<SpriteRenderer>();
+            auraRenderer.sprite = GameAssets.GetSprite("circle_soft");
+            auraRenderer.sortingOrder = 12;
+
+            // Main seed -> sprout -> plant visual
+            plantRenderer = plantGo.AddComponent<SpriteRenderer>();
+            plantRenderer.sprite = GameAssets.GetSprite("seed_player");
+            plantRenderer.sortingOrder = 16;
+
+            // Mini flower crown that appears when nearly full-grown (hits >= 9)
+            var bloomGo = new GameObject("TopBloomCrown");
+            bloomGo.transform.SetParent(plantGo.transform, false);
+            bloomGo.transform.localPosition = new Vector3(0f, 0.56f, 0f);
+            bloomGo.transform.localScale = Vector3.zero;
+            topBloomRenderer = bloomGo.AddComponent<SpriteRenderer>();
+            topBloomRenderer.sprite = GameAssets.GetSprite("puzzle_flower_bloom");
+            topBloomRenderer.sortingOrder = 18;
         }
 
         private void BuildHUDAndModals()
@@ -168,34 +194,35 @@ namespace MisionBotanica.Level2
 
             // Top HUD bar
             var topBar = UIFactory.CreatePanel(canvas.transform, "TopHUD", UIFactory.PanelDark, new Vector2(0, 1), new Vector2(1, 1), new Vector2(16, -74), new Vector2(-16, -12));
-            UIFactory.CreateFixedText(topBar, "LvlName", "NIVEL 2: ZONA DE FUEGO", 19, UIFactory.YellowAccent, new Vector2(280, 40), new Vector2(-460, 0), TextAnchor.MiddleLeft, FontStyle.Bold);
-            hudProgressText = UIFactory.CreateFixedText(topBar, "Prog", "Meta: 0/10", 20, UIFactory.GreenBright, new Vector2(150, 40), new Vector2(-225, 0), TextAnchor.MiddleCenter, FontStyle.Bold);
-            hudAmmoText = UIFactory.CreateFixedText(topBar, "Ammo", "Raíces: 18", 20, UIFactory.YellowAccent, new Vector2(160, 40), new Vector2(-55, 0), TextAnchor.MiddleCenter, FontStyle.Bold);
-            hudHealthText = UIFactory.CreateFixedText(topBar, "Health", "Hojas: ♥♥♥", 20, new Color(0.55f, 0.92f, 0.50f), new Vector2(165, 40), new Vector2(115, 0), TextAnchor.MiddleCenter, FontStyle.Bold);
-            hudScoreText = UIFactory.CreateFixedText(topBar, "Score", "Pts: 0", 19, Color.white, new Vector2(120, 40), new Vector2(265, 0), TextAnchor.MiddleCenter, FontStyle.Bold);
-            hudTimeText = UIFactory.CreateFixedText(topBar, "Time", "00:00", 18, new Color(0.82f, 0.88f, 0.85f), new Vector2(100, 40), new Vector2(375, 0), TextAnchor.MiddleCenter);
+            UIFactory.CreateFixedText(topBar, "LvlName", "NIVEL 2: ZONA DE FUEGO", 18, UIFactory.YellowAccent, new Vector2(245, 40), new Vector2(-478, 0), TextAnchor.MiddleLeft, FontStyle.Bold);
+            hudProgressText = UIFactory.CreateFixedText(topBar, "Prog", "Crecimiento: 0/10", 18, UIFactory.GreenBright, new Vector2(185, 40), new Vector2(-258, 0), TextAnchor.MiddleCenter, FontStyle.Bold);
+            hudStageText = UIFactory.CreateFixedText(topBar, "Stage", "Fase: Semilla", 16, new Color(0.84f, 0.96f, 0.80f), new Vector2(150, 40), new Vector2(-95, 0), TextAnchor.MiddleCenter, FontStyle.Bold);
+            hudAmmoText = UIFactory.CreateFixedText(topBar, "Ammo", "Raíces: 18", 18, UIFactory.YellowAccent, new Vector2(125, 40), new Vector2(45, 0), TextAnchor.MiddleCenter, FontStyle.Bold);
+            hudHealthText = UIFactory.CreateFixedText(topBar, "Health", "Hojas: ♥♥♥♥", 18, new Color(0.55f, 0.92f, 0.50f), new Vector2(150, 40), new Vector2(185, 0), TextAnchor.MiddleCenter, FontStyle.Bold);
+            hudScoreText = UIFactory.CreateFixedText(topBar, "Score", "Pts: 0", 18, Color.white, new Vector2(105, 40), new Vector2(315, 0), TextAnchor.MiddleCenter, FontStyle.Bold);
+            hudTimeText = UIFactory.CreateFixedText(topBar, "Time", "00:00", 17, new Color(0.82f, 0.88f, 0.85f), new Vector2(78, 40), new Vector2(405, 0), TextAnchor.MiddleCenter);
 
-            UIFactory.CreateButton(topBar, "BtnPause", "Pausa [Esc]", new Vector2(135, 40), new Vector2(520, 0), UIFactory.GreyMuted, PauseGame, 16);
+            UIFactory.CreateButton(topBar, "BtnPause", "Pausa [Esc]", new Vector2(125, 40), new Vector2(525, 0), UIFactory.GreyMuted, PauseGame, 15);
 
-            // Bottom Ammo Selector Bar
-            var bottomBar = UIFactory.CreatePanel(canvas.transform, "AmmoBar", UIFactory.PanelDark, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-390, 14), new Vector2(390, 86));
-            UIFactory.CreateFixedText(bottomBar, "Tip", "Elige raíz [1][2][3] · Dispara con Clic/Espacio · ¡NO dispares a SMOG ni PLAGA!", 14, new Color(0.86f, 0.90f, 0.88f), new Vector2(740, 22), new Vector2(0, 22));
+            // Bottom Touch & Keyboard Absorption Selector Bar
+            var bottomBar = UIFactory.CreatePanel(canvas.transform, "AmmoBar", UIFactory.PanelDark, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-430, 12), new Vector2(430, 88));
+            UIFactory.CreateFixedText(bottomBar, "Tip", "Mueve la semilla con ← → / A D o arrastrando (Touch) · Elige aura [1][2][3] · Esquiva SMOG y PLAGA", 14, new Color(0.88f, 0.92f, 0.89f), new Vector2(820, 22), new Vector2(0, 24));
 
-            ammoButtonsBg[0] = CreateAmmoChoice(bottomBar, "[1] Raíz AGUA", new Vector2(-240, -12), ElementKind.Agua, UIFactory.BlueAccent);
-            ammoButtonsBg[1] = CreateAmmoChoice(bottomBar, "[2] Raíz SOL", new Vector2(0, -12), ElementKind.Sol, UIFactory.YellowAccent);
-            ammoButtonsBg[2] = CreateAmmoChoice(bottomBar, "[3] Raíz TIERRA", new Vector2(240, -12), ElementKind.Tierra, new Color(0.68f, 0.45f, 0.32f, 1f));
+            ammoButtonsBg[0] = CreateAmmoChoice(bottomBar, "[1] Absorber AGUA", new Vector2(-260, -12), ElementKind.Agua, UIFactory.BlueAccent);
+            ammoButtonsBg[1] = CreateAmmoChoice(bottomBar, "[2] Absorber SOL", new Vector2(0, -12), ElementKind.Sol, UIFactory.YellowAccent);
+            ammoButtonsBg[2] = CreateAmmoChoice(bottomBar, "[3] Absorber TIERRA", new Vector2(260, -12), ElementKind.Tierra, new Color(0.68f, 0.45f, 0.32f, 1f));
 
-            // Educational Reload Overlay (hidden by default)
-            var relBd = UIFactory.CreatePanel(canvas.transform, "ReloadBackdrop", new Color(0.06f, 0.08f, 0.11f, 0.70f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, false);
+            // Educational Reload Overlay
+            var relBd = UIFactory.CreatePanel(canvas.transform, "ReloadBackdrop", new Color(0.06f, 0.08f, 0.11f, 0.72f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, false);
             reloadOverlay = relBd.gameObject;
-            var relCard = UIFactory.CreateCenteredPanel(relBd, "ReloadCard", UIFactory.PanelCard, new Vector2(620, 280));
-            UIFactory.CreateFixedText(relCard, "Title", "RECARGA EDUCATIVA (-50 pts)", 26, UIFactory.YellowAccent, new Vector2(560, 42), new Vector2(0, 96), TextAnchor.MiddleCenter, FontStyle.Bold);
-            reloadMessageText = UIFactory.CreateFixedText(relCard, "Msg", "", 20, Color.white, new Vector2(550, 98), new Vector2(0, 14), TextAnchor.MiddleCenter);
+            var relCard = UIFactory.CreateCenteredPanel(relBd, "ReloadCard", UIFactory.PanelCard, new Vector2(640, 285));
+            UIFactory.CreateFixedText(relCard, "Title", "RECARGA EDUCATIVA (-50 pts)", 26, UIFactory.YellowAccent, new Vector2(580, 42), new Vector2(0, 98), TextAnchor.MiddleCenter, FontStyle.Bold);
+            reloadMessageText = UIFactory.CreateFixedText(relCard, "Msg", "", 20, Color.white, new Vector2(570, 98), new Vector2(0, 14), TextAnchor.MiddleCenter);
             reloadCountdownText = UIFactory.CreateFixedText(relCard, "Timer", "", 15, new Color(0.76f, 0.84f, 0.80f), new Vector2(500, 26), new Vector2(0, -52));
-            UIFactory.CreateButton(relCard, "BtnOk", "¡Entendido!", new Vector2(210, 44), new Vector2(0, -96), UIFactory.GreenPrimary, CloseEducationalReload, 19);
+            UIFactory.CreateButton(relCard, "BtnOk", "¡Entendido!", new Vector2(210, 44), new Vector2(0, -98), UIFactory.GreenPrimary, CloseEducationalReload, 19);
             reloadOverlay.SetActive(false);
 
-            // Shared Modals
+            // Shared Modals (Paused, Options, Level Complete, Game Over)
             var modalGo = new GameObject("LevelModals");
             modals = modalGo.AddComponent<LevelModalController>();
             modals.Initialize(canvas, 2, ResumeGame, () => SceneManager.LoadScene(SceneNames.Level2));
@@ -203,7 +230,7 @@ namespace MisionBotanica.Level2
 
         private Image CreateAmmoChoice(Transform parent, string label, Vector2 pos, ElementKind kind, Color baseColor)
         {
-            var btn = UIFactory.CreateButton(parent, "Ammo_" + kind, label, new Vector2(215, 38), pos, baseColor, () => SelectAmmo(kind), 16);
+            var btn = UIFactory.CreateButton(parent, "Ammo_" + kind, label, new Vector2(236, 40), pos, baseColor, () => SelectAmmo(kind), 16);
             return btn.GetComponent<Image>();
         }
 
@@ -236,55 +263,91 @@ namespace MisionBotanica.Level2
                 if (ammoButtonsBg[i] == null) continue;
                 bool active = (int)selectedAmmo == i;
                 ammoButtonsBg[i].color = active ? baseColors[i] : Color.Lerp(baseColors[i], UIFactory.GreyMuted, 0.65f);
-                ammoButtonsBg[i].rectTransform.localScale = active ? Vector3.one * 1.07f : Vector3.one * 0.96f;
+                ammoButtonsBg[i].rectTransform.localScale = active ? Vector3.one * 1.06f : Vector3.one * 0.96f;
+            }
+
+            if (auraRenderer != null)
+            {
+                Color ac = BotanicalTarget.GetElementColor(selectedAmmo);
+                auraRenderer.color = new Color(ac.r, ac.g, ac.b, 0.42f);
             }
         }
 
-        private void UpdateAimAndShooting()
+        private void UpdatePlantMovementAndOptionalPulse()
         {
-            // Allow keyboard aim (A/D) or mouse aim seamlessly
+            Vector3 pos = plantTransform.position;
+            float prevX = pos.x;
+
+            // 1. Keyboard movement (Arrow Left/Right or A/D)
             float h = Input.GetAxisRaw("Horizontal");
-            if (Mathf.Abs(h) > 0.1f)
+            if (Mathf.Abs(h) > 0.05f)
             {
-                keyboardAimAngle = Mathf.Clamp(keyboardAimAngle - h * 115f * Time.deltaTime, 22f, 158f);
-                float rad = keyboardAimAngle * Mathf.Deg2Rad;
-                aimDirection = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)).normalized;
+                pos.x = Mathf.Clamp(pos.x + h * MoveSpeed * Time.deltaTime, MinX, MaxX);
             }
-            else if (mainCam != null)
+            else
             {
-                Vector3 mouseWorld = mainCam.ScreenToWorldPoint(Input.mousePosition);
-                mouseWorld.z = 0f;
-                Vector2 dir = (mouseWorld - plantTransform.position);
-                if (dir.y > 0.25f)
+                // 2. Touch or Mouse drag movement across playfield (ignoring UI buttons)
+                bool hasPointer = false;
+                Vector3 screenPos = Vector3.zero;
+
+                if (Input.touchCount > 0)
                 {
-                    aimDirection = dir.normalized;
-                    keyboardAimAngle = Mathf.Atan2(aimDirection.y, aimDirection.x) * Mathf.Rad2Deg;
+                    Touch touch = Input.GetTouch(0);
+                    bool overUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(touch.fingerId);
+                    if (!overUI)
+                    {
+                        hasPointer = true;
+                        screenPos = touch.position;
+                    }
+                }
+                else if (Input.GetMouseButton(0))
+                {
+                    bool overUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+                    if (!overUI)
+                    {
+                        hasPointer = true;
+                        screenPos = Input.mousePosition;
+                    }
+                }
+
+                if (hasPointer && mainCam != null)
+                {
+                    Vector3 worldPos = mainCam.ScreenToWorldPoint(screenPos);
+                    float targetX = Mathf.Clamp(worldPos.x, MinX, MaxX);
+                    pos.x = Mathf.MoveTowards(pos.x, targetX, MoveSpeed * 1.65f * Time.deltaTime);
                 }
             }
 
-            if (aimLine != null)
+            plantTransform.position = pos;
+
+            // Gentle cute tilt in direction of movement + bouncy growth squash/stretch
+            float vx = (pos.x - prevX) / Mathf.Max(0.001f, Time.deltaTime);
+            float targetTilt = Mathf.Clamp(-vx * 1.8f, -12f, 12f);
+            plantTransform.rotation = Quaternion.Lerp(plantTransform.rotation, Quaternion.Euler(0f, 0f, targetTilt), Time.deltaTime * 12f);
+
+            if (bounceAnim > 0f)
             {
-                Vector3 start = plantTransform.position + Vector3.up * 0.35f;
-                aimLine.SetPosition(0, start);
-                aimLine.SetPosition(1, start + (Vector3)(aimDirection * 2.8f));
-                Color c = BotanicalTarget.GetElementColor(selectedAmmo);
-                aimLine.startColor = c;
-                aimLine.endColor = new Color(c.r, c.g, c.b, 0.12f);
+                bounceAnim = Mathf.Max(0f, bounceAnim - Time.deltaTime * 3.8f);
+            }
+            float s = currentVisualScale * (1f + Mathf.Sin(bounceAnim * Mathf.PI) * 0.22f);
+            plantTransform.localScale = Vector3.Lerp(plantTransform.localScale, new Vector3(s, s, 1f), Time.deltaTime * 12f);
+
+            // Subtle pulsing on absorption aura
+            if (auraRenderer != null)
+            {
+                float aPulse = 2.15f + Mathf.Sin(Time.time * 4.5f) * 0.16f;
+                auraRenderer.transform.localScale = new Vector3(aPulse, aPulse, 1f);
             }
 
+            // Optional upward root pulse on Space (lets players snipe an item straight overhead!)
             shootCooldown = Mathf.Max(0f, shootCooldown - Time.deltaTime);
-
-            bool pointerOverUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-            bool fireClick = Input.GetMouseButtonDown(0) && !pointerOverUI;
-            bool fireKey = Input.GetKeyDown(KeyCode.Space);
-
-            if ((fireClick || fireKey) && shootCooldown <= 0f)
+            if (Input.GetKeyDown(KeyCode.Space) && shootCooldown <= 0f)
             {
-                TryShoot();
+                TryLaunchUpwardPulse();
             }
         }
 
-        private void TryShoot()
+        private void TryLaunchUpwardPulse()
         {
             if (ammoRemaining <= 0)
             {
@@ -293,13 +356,13 @@ namespace MisionBotanica.Level2
             }
 
             ammoRemaining--;
-            shootCooldown = 0.24f;
+            shootCooldown = 0.28f;
             activeProjectiles++;
             AudioManager.EnsureInstance().PlaySfx("sfx_shoot");
 
-            var projGo = new GameObject("RootProjectile_" + selectedAmmo);
-            projGo.transform.position = plantTransform.position + Vector3.up * 0.4f;
-            projGo.transform.localScale = new Vector3(0.45f, 0.45f, 1f);
+            var projGo = new GameObject("RootPulse_" + selectedAmmo);
+            projGo.transform.position = plantTransform.position + Vector3.up * 0.65f;
+            projGo.transform.localScale = new Vector3(0.42f, 0.42f, 1f);
 
             var sr = projGo.AddComponent<SpriteRenderer>();
             sr.sprite = GameAssets.GetSprite("circle_soft");
@@ -315,7 +378,6 @@ namespace MisionBotanica.Level2
 
             var proj = projGo.AddComponent<RootProjectile>();
             proj.ammoType = selectedAmmo;
-            proj.direction = aimDirection;
             proj.OnHitTarget = HandleProjectileHit;
             proj.OnExpired = HandleProjectileExpired;
 
@@ -327,13 +389,12 @@ namespace MisionBotanica.Level2
             spawnTimer -= Time.deltaTime;
             if (spawnTimer > 0f) return;
 
-            // Escalating difficulty: faster spawns and trickier behaviors as progress grows
             float difficulty = Mathf.Clamp01(hitsCorrect / (float)TargetHitsToWin);
-            spawnTimer = Mathf.Lerp(1.85f, 1.15f, difficulty);
+            spawnTimer = Mathf.Lerp(1.75f, 1.05f, difficulty);
 
             if (activeTargets.Count >= 5) return;
 
-            // 74% valid elements (Agua/Sol/Tierra), 26% distractors (Smog/Plaga)
+            // 74% helpful elements (Agua/Sol/Tierra), 26% distractors (Smog/Plaga)
             ElementKind kind;
             if (Random.value < 0.74f)
             {
@@ -348,27 +409,27 @@ namespace MisionBotanica.Level2
             float roll = Random.value;
             if (difficulty < 0.35f)
             {
-                moveBeh = roll < 0.65f ? MovementBehavior.StraightFall : MovementBehavior.ZigZag;
+                moveBeh = roll < 0.68f ? MovementBehavior.StraightFall : MovementBehavior.ZigZag;
             }
             else
             {
-                if (roll < 0.28f) moveBeh = MovementBehavior.StraightFall;
-                else if (roll < 0.68f) moveBeh = MovementBehavior.ZigZag;
+                if (roll < 0.30f) moveBeh = MovementBehavior.StraightFall;
+                else if (roll < 0.70f) moveBeh = MovementBehavior.ZigZag;
                 else moveBeh = MovementBehavior.PatrolDescend;
             }
 
-            float speed = Mathf.Lerp(1.35f, 2.25f, difficulty) * (kind == ElementKind.DistractorPlaga ? 1.15f : 1f);
+            float speed = Mathf.Lerp(1.45f, 2.35f, difficulty) * (kind == ElementKind.DistractorPlaga ? 1.12f : 1f);
 
-            var go = new GameObject("Target_" + kind);
+            var go = new GameObject("Falling_" + kind);
             go.transform.position = new Vector3(Random.Range(-5.8f, 5.8f), 5.6f, 0f);
-            go.transform.localScale = new Vector3(0.95f, 0.95f, 1f);
+            go.transform.localScale = new Vector3(0.88f, 0.88f, 1f);
 
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = GameAssets.GetSprite(BotanicalTarget.GetSpriteName(kind));
             sr.sortingOrder = 18;
 
             var col = go.AddComponent<CircleCollider2D>();
-            col.radius = 0.58f;
+            col.radius = 0.56f;
             col.isTrigger = true;
 
             var target = go.AddComponent<BotanicalTarget>();
@@ -377,18 +438,40 @@ namespace MisionBotanica.Level2
             activeTargets.Add(target);
         }
 
+        private void HandleCaughtDirectly(BotanicalTarget target)
+        {
+            if (state != GameState.Playing || inEducationalReload) return;
+            activeTargets.Remove(target);
+
+            // Catching directly consumes 1 root absorption energy from the HUD
+            if (ammoRemaining > 0) ammoRemaining--;
+            ResolveElementContact(target, selectedAmmo);
+        }
+
         private void HandleProjectileHit(RootProjectile proj, BotanicalTarget target)
         {
             activeProjectiles = Mathf.Max(0, activeProjectiles - 1);
             activeTargets.Remove(target);
+            ResolveElementContact(target, proj.ammoType);
+        }
 
-            if (!target.IsDistractor && proj.ammoType == target.kind)
+        private void HandleProjectileExpired(RootProjectile proj)
+        {
+            activeProjectiles = Mathf.Max(0, activeProjectiles - 1);
+            CheckOutOfAmmoDefeat();
+        }
+
+        private void ResolveElementContact(BotanicalTarget target, ElementKind usedAmmo)
+        {
+            if (!target.IsDistractor && usedAmmo == target.kind)
             {
-                // Correct match!
+                // Correct match -> Plant absorbs element and visibly GROWS!
                 hitsCorrect++;
                 score += 150;
-                AudioManager.EnsureInstance().PlaySfx("sfx_hit_correct", 1f + hitsCorrect * 0.03f);
-                GameAssets.SpawnBurst(target.transform.position, BotanicalTarget.GetElementColor(target.kind), 18, "leaf_particle", 4f);
+                bounceAnim = 1f;
+                AudioManager.EnsureInstance().PlaySfx("sfx_hit_correct", 0.95f + hitsCorrect * 0.04f);
+                GameAssets.SpawnBurst(target.transform.position, BotanicalTarget.GetElementColor(target.kind), 16, "leaf_particle", 4f);
+                UpdatePlantGrowthVisual(playBurst: true);
                 UpdateHUD();
 
                 if (hitsCorrect >= TargetHitsToWin)
@@ -399,20 +482,24 @@ namespace MisionBotanica.Level2
             }
             else
             {
-                // Wrong element or shot a distractor -> penalty + educational reload
+                // Wrong aura or caught Smog/Plaga -> penalty + Educational Reload mini-pause
                 score = Mathf.Max(0, score - 50);
+                if (target.IsDistractor)
+                    health = Mathf.Max(0, health - 1);
+
                 AudioManager.EnsureInstance().PlaySfx("sfx_hit_wrong");
                 GameAssets.SpawnBurst(target.transform.position, UIFactory.RedDanger, 14, "circle_soft", 3.2f);
                 UpdateHUD();
-                OpenEducationalReload(BuildHintMessage(target, proj.ammoType));
+
+                if (health <= 0)
+                {
+                    TriggerGameOver("La planta recibió demasiada contaminación y perdió sus hojas.");
+                    return;
+                }
+
+                OpenEducationalReload(BuildHintMessage(target, usedAmmo));
             }
 
-            CheckOutOfAmmoDefeat();
-        }
-
-        private void HandleProjectileExpired(RootProjectile proj)
-        {
-            activeProjectiles = Mathf.Max(0, activeProjectiles - 1);
             CheckOutOfAmmoDefeat();
         }
 
@@ -428,26 +515,82 @@ namespace MisionBotanica.Level2
                 UpdateHUD();
                 if (health <= 0)
                 {
-                    TriggerGameOver("La planta se quedó sin hojas de vitalidad al perder demasiados elementos.");
+                    TriggerGameOver("Se perdieron demasiados elementos esenciales antes de completar el crecimiento.");
                 }
             }
+        }
+
+        private void UpdatePlantGrowthVisual(bool playBurst)
+        {
+            // Smooth visual evolution: Semilla -> Brote -> Planta Joven -> Planta Floreciendo
+            if (hitsCorrect < 3)
+            {
+                plantRenderer.sprite = GameAssets.GetSprite("seed_player");
+                currentVisualScale = 0.88f + hitsCorrect * 0.08f;
+                if (topBloomRenderer != null) topBloomRenderer.transform.localScale = Vector3.zero;
+            }
+            else if (hitsCorrect < 6)
+            {
+                bool justEvolved = hitsCorrect == 3 && playBurst;
+                plantRenderer.sprite = GameAssets.GetSprite("plant_shooter");
+                currentVisualScale = 0.96f + (hitsCorrect - 3) * 0.09f;
+                if (justEvolved)
+                {
+                    GameAssets.SpawnBurst(plantTransform.position, UIFactory.GreenBright, 24, "leaf_particle", 4.5f);
+                    AudioManager.EnsureInstance().PlaySfx("sfx_collect_sun");
+                }
+            }
+            else if (hitsCorrect < 9)
+            {
+                bool justEvolved = hitsCorrect == 6 && playBurst;
+                plantRenderer.sprite = GameAssets.GetSprite("plant_shooter");
+                currentVisualScale = 1.22f + (hitsCorrect - 6) * 0.07f;
+                if (justEvolved)
+                {
+                    GameAssets.SpawnBurst(plantTransform.position, UIFactory.GreenBright, 28, "leaf_particle", 5f);
+                    AudioManager.EnsureInstance().PlaySfx("sfx_collect_sun", 1.12f);
+                }
+            }
+            else
+            {
+                plantRenderer.sprite = GameAssets.GetSprite("plant_shooter");
+                currentVisualScale = 1.40f;
+                if (topBloomRenderer != null)
+                    topBloomRenderer.transform.localScale = new Vector3(0.55f, 0.55f, 1f);
+                if (playBurst)
+                {
+                    GameAssets.SpawnBurst(plantTransform.position + Vector3.up * 0.6f, UIFactory.YellowAccent, 24, "circle_soft", 4.6f);
+                }
+            }
+
+            // Keep base anchored cleanly on the soil line as it grows taller
+            float baseY = -3.35f + (currentVisualScale - 0.88f) * 0.42f;
+            plantTransform.position = new Vector3(plantTransform.position.x, baseY, 0f);
+        }
+
+        private string GetGrowthStageLabel()
+        {
+            if (hitsCorrect < 3) return "Fase: Semilla";
+            if (hitsCorrect < 6) return "Fase: Brote";
+            if (hitsCorrect < 9) return "Fase: Planta";
+            return "Fase: ¡Flor!";
         }
 
         private string BuildHintMessage(BotanicalTarget target, ElementKind usedAmmo)
         {
             if (target.kind == ElementKind.DistractorSmog)
-                return "¡Cuidado! El SMOG contamina la planta y es un distractor.\nNo gastes raíces en él: déjalo pasar.";
+                return "¡Esquiva el SMOG! Es un contaminante que daña las hojas de tu brote.\nMuévete a un lado con ← → o arrastrando para evitarlo.";
             if (target.kind == ElementKind.DistractorPlaga)
-                return "¡Atención! La PLAGA es un distractor dañino.\nEvita dispararle para conservar tus raíces.";
+                return "¡Esquiva la PLAGA! Daña el crecimiento de tu planta.\nEvita atraparla para proteger tus hojas y raíces.";
 
             switch (target.kind)
             {
                 case ElementKind.Agua:
-                    return "Usaste raíz " + usedAmmo.ToString().ToUpper() + ", pero el objetivo era AGUA.\nUsa la Raíz [1] AGUA (azul) para hidratar el brote.";
+                    return "Atrapaste AGUA con aura " + usedAmmo.ToString().ToUpper() + ".\nActiva [1] AGUA (azul) antes de recibir la gota para hidratar la semilla.";
                 case ElementKind.Sol:
-                    return "Usaste raíz " + usedAmmo.ToString().ToUpper() + ", pero el objetivo era SOL.\nUsa la Raíz [2] SOL (amarilla) para captar energía lumínica.";
+                    return "Atrapaste SOL con aura " + usedAmmo.ToString().ToUpper() + ".\nActiva [2] SOL (amarilla) para captar energía solar y hacer fotosíntesis.";
                 default:
-                    return "Usaste raíz " + usedAmmo.ToString().ToUpper() + ", pero el objetivo era TIERRA.\nUsa la Raíz [3] TIERRA (café) para absorber minerales del suelo.";
+                    return "Atrapaste TIERRA con aura " + usedAmmo.ToString().ToUpper() + ".\nActiva [3] TIERRA (café) para absorber minerales nutritivos.";
             }
         }
 
@@ -477,7 +620,7 @@ namespace MisionBotanica.Level2
             if (state != GameState.Playing || inEducationalReload) return;
             if (ammoRemaining <= 0 && activeProjectiles <= 0 && hitsCorrect < TargetHitsToWin)
             {
-                TriggerGameOver("Te quedaste sin raíces antes de absorber los " + TargetHitsToWin + " elementos necesarios.");
+                TriggerGameOver("Se agotó tu energía de raíces antes de absorber los " + TargetHitsToWin + " elementos necesarios.");
             }
         }
 
@@ -485,12 +628,12 @@ namespace MisionBotanica.Level2
         {
             state = GameState.LevelComplete;
             Time.timeScale = 0f;
-            score += ammoRemaining * 25; // Efficiency bonus
+            score += ammoRemaining * 25;
             UpdateHUD();
             modals.ShowLevelComplete(
                 score,
                 elapsedSeconds,
-                "¡El brote absorbió Agua, Sol y Tierra con éxito!\nAhora es fuerte y está listo para activar el flujo de savia y florecer."
+                "¡Tu semilla atrapó Agua, Sol y Tierra y creció hasta convertirse en una planta fuerte!\nAhora pasa al Nivel 3 para completar el rompecabezas de floración."
             );
         }
 
@@ -526,7 +669,8 @@ namespace MisionBotanica.Level2
                 hudAmmoText.text = "Raíces: " + ammoRemaining;
                 hudAmmoText.color = ammoRemaining <= 4 ? UIFactory.RedDanger : UIFactory.YellowAccent;
             }
-            if (hudProgressText != null) hudProgressText.text = string.Format("Meta: {0}/{1}", hitsCorrect, TargetHitsToWin);
+            if (hudProgressText != null) hudProgressText.text = string.Format("Crecimiento: {0}/{1}", hitsCorrect, TargetHitsToWin);
+            if (hudStageText != null) hudStageText.text = GetGrowthStageLabel();
             if (hudHealthText != null)
             {
                 string hearts = new string('♥', Mathf.Max(0, health)) + new string('♡', Mathf.Max(0, MaxHealth - health));

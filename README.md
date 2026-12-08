@@ -18,10 +18,10 @@ El juego utiliza un esquema unificado de **Teclado y Mouse** en los tres niveles
 
 | Acción | Control |
 | :--- | :--- |
-| Moverse (Nivel 1) / Apuntar (Nivel 2) | `A` / `D` o `←` / `→` (y Mouse en Nivel 2) |
+| Mover la semilla / brote (Nivel 1 y Nivel 2) | `←` / `→` o `A` / `D` (y arrastrar con Mouse / Touch en Nivel 2) |
 | Saltar (Nivel 1) | `Espacio` / `W` / `↑` |
-| Seleccionar raíz / munición (Nivel 2) | `1` Agua · `2` Sol · `3` Tierra (o clic en botones del HUD) |
-| Disparar raíz (Nivel 2) | `Clic izquierdo` o `Espacio` |
+| Elegir aura de absorción (Nivel 2) | `1` Agua · `2` Sol · `3` Tierra (o clic/touch en los botones del HUD) |
+| Pulso de raíz hacia arriba opcional (Nivel 2) | `Espacio` |
 | Intercambiar piezas (Nivel 3) | `Arrastrar y soltar` o `Clic izquierdo` en dos piezas |
 | Guía y pistas (Nivel 3) | Botones en HUD (*Ver Guía*, *Pedir Pista*, *Validar Conexiones*) |
 | Pausar / Reanudar | `Esc` o `P` |
@@ -35,12 +35,13 @@ El juego utiliza un esquema unificado de **Teclado y Mouse** en los tres niveles
 * **Tutorial interactivo:** Indicadores de teclas sobre la semilla que reaccionan a tus acciones reales en tiempo real y checklist de misiones en pantalla.
 * **Margen de error alto:** Caer en huecos comunes devuelve a la semilla a la plataforma anterior sin penalizar puntaje. Incluye una zona excepcional claramente señalizada (*Grieta de Sequía Profunda*) al final de un desvío opcional para permitir validar el estado de **Game Over** sin frustrar al jugador.
 
-### Nivel 2 – Zona de Fuego (*El Brote*)
-* **Objetivo:** Relacionar los elementos básicos que necesita una planta (**Agua**, **Sol** y **Tierra**) bajo presión moderada, evitando disparar a distractores (**Smog** y **Plaga**).
-* **Comportamientos programados:** Caída vertical, zigzag senoidal y patrullaje horizontal con oleadas de dificultad creciente.
-* **Munición limitada y HUD:** Contador visible de raíces restantes, selector de munición `[1] Agua / [2] Sol / [3] Tierra`, progreso hacia la meta (`10` absorciones correctas) y 3 hojas de vitalidad.
-* **Mini-pausa educativa ("Recarga"):** Al disparar con la raíz incorrecta o impactar un distractor se penaliza puntaje/munición y aparece una breve tarjeta educativa explicando la respuesta correcta.
-* **Victoria y derrota:** Victoria al completar los 10 elementos correctos; **Game Over** al agotar la munición o perder las 3 hojas.
+### Nivel 2 – Zona de Fuego (*Atrapa y Crece*)
+* **Objetivo:** Mover la semilla/brote horizontalmente (`←`/`→`, `A`/`D` o arrastrando con **Touch / Mouse**) para que le caigan encima los elementos esenciales (**Agua**, **Sol** y **Tierra**) con el aura correspondiente activa y esquivar los distractores (**Smog** y **Plaga**).
+* **Crecimiento visual progresivo:** Conforme absorbe elementos correctos (`0 → 10`), el personaje evoluciona visiblemente en tiempo real: **Semilla → Brote → Planta Joven → Planta con Flor**.
+* **Comportamientos programados:** Caída vertical, zigzag senoidal y patrullaje horizontal con dificultad creciente conforme crece la planta.
+* **Energía de raíces limitada y HUD:** Contador visible de raíces restantes (`18`), selector táctil y por teclado `[1] Agua / [2] Sol / [3] Tierra` (más pulso vertical opcional con `Espacio`), fase de crecimiento, progreso (`0/10`) y 4 hojas de vitalidad.
+* **Mini-pausa educativa ("Recarga"):** Al atrapar un elemento con el aura equivocada o chocar con un distractor se penaliza puntaje y aparece una tarjeta educativa explicando la respuesta correcta.
+* **Victoria y derrota:** Victoria al absorber los 10 elementos correctos y completar el crecimiento; **Game Over** al agotar las raíces o perder las 4 hojas.
 
 ### Nivel 3 – Puzzle (*Rompecabezas de 30 Piezas y Floración*)
 * **Objetivo:** Armar un rompecabezas de **30 piezas (6×5)** que ilustra el ciclo completo: la **semilla en la tierra** con sus raíces (**Punto A**), el tallo, las hojas y el brote de la **flor bajo el sol** (**Punto B**).
