@@ -8,7 +8,7 @@ Videojuego educativo 2D desarrollado en **Unity 2021.3.45f2** para la asignatura
 
 ## 🌐 Enlace al Build Web (WebGL / HTML5)
 
-* **Build Web publicado:** *(Pendiente de publicar — pegar enlace de itch.io o GitHub Pages al generar el Build WebGL desde Unity)*
+* **Build Web publicado en itch.io:** [https://gerardomv28.itch.io/growseed](https://gerardomv28.itch.io/growseed)
 
 ---
 
