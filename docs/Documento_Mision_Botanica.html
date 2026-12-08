@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Misión Botánica (Growseed) — Documento Técnico y de Diseño</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 13mm 16mm 13mm 16mm;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      color: #222b32;
+      font-size: 9.7pt;
+      line-height: 1.40;
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+    }
+    .doc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2.5px solid #4caf50;
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+    }
+    .doc-header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .doc-header-left img {
+      width: 64px;
+      height: 64px;
+      border-radius: 12px;
+    }
+    .title-main {
+      font-size: 20pt;
+      font-weight: 800;
+      color: #1f4d28;
+      margin: 0;
+      line-height: 1.15;
+    }
+    .title-sub {
+      font-size: 10.5pt;
+      color: #4a5a64;
+      margin: 3px 0 0 0;
+    }
+    .course-tag {
+      text-align: right;
+      font-size: 9pt;
+      color: #4f616d;
+    }
+    .course-tag strong {
+      display: block;
+      color: #1f4d28;
+      font-size: 9.8pt;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 16px;
+      background: #f4f8f4;
+      border: 1px solid #d5e6d6;
+      border-left: 4px solid #4caf50;
+      border-radius: 6px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 9.4pt;
+    }
+    .meta-grid b { color: #1f4d28; }
+    .meta-grid a { color: #1565c0; text-decoration: none; }
+
+    h2 {
+      font-size: 13pt;
+      font-weight: 700;
+      color: #1f4d28;
+      border-bottom: 1.5px solid #dce9dd;
+      padding-bottom: 4px;
+      margin: 16px 0 8px 0;
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 10.8pt;
+      font-weight: 700;
+      color: #2e404d;
+      margin: 11px 0 5px 0;
+      page-break-after: avoid;
+    }
+    p { margin: 0 0 7px 0; text-align: justify; }
+    ul { margin: 4px 0 9px 0; padding-left: 20px; }
+    li { margin-bottom: 3.5px; }
+
+    .callout {
+      background: #fffbeb;
+      border: 1px solid #f5dfa0;
+      border-left: 4px solid #f4b400;
+      border-radius: 6px;
+      padding: 8px 12px;
+      margin: 8px 0 11px 0;
+      font-size: 9.5pt;
+      page-break-inside: avoid;
+    }
+    .callout b { color: #8c5e00; }
+
+    .figure {
+      margin: 10px 0 12px 0;
+      text-align: center;
+      page-break-inside: avoid;
+    }
+    .figure img {
+      width: 92%;
+      max-width: 610px;
+      border-radius: 8px;
+      border: 1px solid #cfd8dc;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    .figure-caption {
+      font-size: 8.8pt;
+      color: #546570;
+      margin-top: 4px;
+      font-style: italic;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 6px 0 9px 0;
+      font-size: 8.6pt;
+      page-break-inside: avoid;
+    }
+    th {
+      background: #2b4c33;
+      color: #ffffff;
+      text-align: left;
+      padding: 4.5px 7px;
+      font-weight: 700;
+    }
+    td {
+      border: 1px solid #d5e0d8;
+      padding: 4px 7px;
+      vertical-align: top;
+    }
+    tr:nth-child(even) td { background: #f8fbf8; }
+
+    .sprite-strip {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 8px 0 12px 0;
+      page-break-inside: avoid;
+    }
+    .sprite-card {
+      flex: 1;
+      text-align: center;
+      background: #f5f7f8;
+      border: 1px solid #dce4e8;
+      border-radius: 8px;
+      padding: 7px 4px;
+    }
+    .sprite-card img {
+      width: 48px;
+      height: 48px;
+      object-fit: contain;
+    }
+    .sprite-card span {
+      display: block;
+      font-size: 8.2pt;
+      font-weight: 700;
+      color: #33434d;
+      margin-top: 3px;
+    }
+
+    .badge-ok {
+      display: inline-block;
+      background: #e6f4ea;
+      color: #1e6e31;
+      border: 1px solid #b7dfc1;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 8.3pt;
+      font-weight: 700;
+    }
+
+    .page-break { page-break-before: always; }
+    .small-code {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 8.7pt;
+      background: #eef3f5;
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+    .footer-note {
+      margin-top: 14px;
+      padding-top: 8px;
+      border-top: 1px solid #dce4e8;
+      font-size: 8.6pt;
+      color: #60707a;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ENCABEZADO / PORTADA COMPACTA -->
+  <div class="doc-header">
+    <div class="doc-header-left">
+      <img src="../Assets/Resources/Sprites/logo_mision_botanica.png" alt="Logo Misión Botánica">
+      <div>
+        <h1 class="title-main">Misión Botánica (Growseed)</h1>
+        <p class="title-sub">La planta que salva el mundo — Documento General del Videojuego</p>
+      </div>
+    </div>
+    <div class="course-tag">
+      <strong>Creación de Videojuegos</strong>
+      Recuperación 1 · Unidad 2<br>
+      Unity 2021.3.45f2 (2D / WebGL)
+    </div>
+  </div>
+
+  <div class="meta-grid">
+    <div><b>Autor:</b> Gerardo Manzano (<span class="small-code">@GerardoMV28</span>)</div>
+    <div><b>Motor y Lenguaje:</b> Unity 2021.3.45f2 (2D Core) · C#</div>
+    <div><b>Build Web (itch.io):</b> <a href="https://gerardomv28.itch.io/growseed">https://gerardomv28.itch.io/growseed</a></div>
+    <div><b>Repositorio GitHub:</b> <a href="https://github.com/GerardoMV28/Semilla">https://github.com/GerardoMV28/Semilla</a></div>
+  </div>
+
+  <!-- 1. DESCRIPCIÓN -->
+  <h2>1. Descripción y Narrativa</h2>
+  <p>
+    <strong>Misión Botánica (Growseed)</strong> es un videojuego educativo 2D individual de tres niveles desarrollado en Unity y publicado en formato WebGL/HTML5. Pone en práctica las habilidades técnicas de la unidad: diseño de niveles, física 2D, movimiento y animación, interfaces adaptables, HUD dinámico, guardado persistente, sistema de audio original y control de versiones en GitHub.
+  </p>
+  <p>
+    <strong>Narrativa coherente:</strong> En un planeta gris y árido cae una última semilla mágica. Los tres niveles representan sus fases reales de crecimiento: primero explora el terreno buscando agua y luz para germinar (<strong>Nivel 1</strong>), después atrapa los elementos esenciales del cielo para fortalecer su brote evitando contaminantes (<strong>Nivel 2</strong>), y finalmente conecta el flujo de savia en un rompecabezas botánico de 30 piezas que hace abrir su flor y devuelve el color al mundo (<strong>Nivel 3</strong>).
+  </p>
+
+  <!-- 2. ESTRUCTURA DEL VIDEOJUEGO -->
+  <h2>2. Estructura del Videojuego, Estados y Controles</h2>
+  <p>
+    Todos los niveles comparten una misma estética plana tierna (tonos verdes y amarillos sobre fondos que evolucionan de gris a verde primaveral), una arquitectura modular de estados (<span class="small-code">LevelModalController.cs</span>) y un conjunto de controles unificado compatible con <strong>Teclado, Mouse y Pantalla Táctil (móvil/tablet)</strong>:
+  </p>
+  <ul>
+    <li><strong>Jugar:</strong> Estado activo con HUD en tiempo real, partículas y música propia del nivel.</li>
+    <li><strong>Pausado (<span class="small-code">Esc</span> / <span class="small-code">P</span> / botón HUD):</strong> Congela la simulación (<span class="small-code">Time.timeScale = 0</span>) y ofrece las cuatro opciones obligatorias: <em>Reanudar</em>, <em>Reiniciar Nivel</em>, <em>Opciones de Audio</em> y <em>Salir al Menú</em>.</li>
+    <li><strong>Fin del Nivel:</strong> Registra automáticamente el progreso y puntaje máximo en <span class="small-code">PlayerPrefs</span>, muestra <em>puntaje</em>, <em>mejor puntaje</em>, <em>tiempo</em> y botón de acceso al <em>Siguiente Nivel</em> (o regreso triunfal al Menú en Nivel 3).</li>
+    <li><strong>Game Over:</strong> Presenta el motivo de la derrota, puntaje alcanzado y botones <em>Reintentar</em> o <em>Volver al Menú</em>.</li>
+  </ul>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:32%;">Acción</th>
+        <th style="width:36%;">Teclado / Mouse (PC)</th>
+        <th style="width:32%;">Controles Táctiles (Celular / Tablet)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Mover semilla / brote (Niveles 1 y 2)</td>
+        <td><span class="small-code">A</span> / <span class="small-code">D</span> o <span class="small-code">←</span> / <span class="small-code">→</span> (y arrastre con Mouse en N2)</td>
+        <td>Botones multitouch <span class="small-code">◀</span> <span class="small-code">▶</span> y arrastre directo en pantalla (N2)</td>
+      </tr>
+      <tr>
+        <td>Saltar (Nivel 1)</td>
+        <td><span class="small-code">Espacio</span>, <span class="small-code">W</span> o <span class="small-code">↑</span></td>
+        <td>Botón multitouch <span class="small-code">▲ SALTAR</span> (esquina inferior derecha)</td>
+      </tr>
+      <tr>
+        <td>Elegir aura / raíz (Nivel 2)</td>
+        <td>Teclas <span class="small-code">1</span> Agua · <span class="small-code">2</span> Sol · <span class="small-code">3</span> Tierra (o rueda del Mouse)</td>
+        <td>Botones inferiores <span class="small-code">[1] AGUA</span>, <span class="small-code">[2] SOL</span>, <span class="small-code">[3] TIERRA</span></td>
+      </tr>
+      <tr>
+        <td>Pulso vertical de raíz (Nivel 2)</td>
+        <td><span class="small-code">Espacio</span></td>
+        <td>Botón multitouch <span class="small-code">▲ RAÍZ</span></td>
+      </tr>
+      <tr>
+        <td>Intercambiar piezas (Nivel 3)</td>
+        <td>Arrastrar y soltar o clic izquierdo en dos piezas</td>
+        <td>Arrastrar con dedo o tocar dos piezas para intercambiar</td>
+      </tr>
+      <tr>
+        <td>Pausar / Reanudar</td>
+        <td><span class="small-code">Esc</span> o <span class="small-code">P</span></td>
+        <td>Botón <span class="small-code">Pausa</span> en esquina superior derecha del HUD</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- 3. NIVEL 1 -->
+  <div class="page-break"></div>
+  <h2>3. Nivel 1: Exploración (La Semilla)</h2>
+  <p>
+    Diseñado para que el jugador aprenda los controles sin miedo en los primeros minutos y alcance una «victoria rápida» (duración estimada de <strong>3 a 4 minutos</strong> explorando todas las plataformas). La semilla rueda con físicas 2D suaves, <em>coyote time</em>, <em>jump buffering</em> y animación <em>squash &amp; stretch</em>.
+  </p>
+  <div class="figure">
+    <img src="images/preview_nivel1.png" alt="Vista del Nivel 1 Exploración">
+    <div class="figure-caption">Figura 1. Nivel 1 — Tutorial interactivo en mundo, flecha guía, checklist paso a paso y botones táctiles multitouch.</div>
+  </div>
+  <ul>
+    <li><strong>Tutorial interactivo en acción (no solo texto):</strong> Un indicador flotante sigue a la semilla y cambia automáticamente conforme el jugador ejecuta cada acción (<span class="small-code">[← → / A D] ¡Muévete!</span> → <span class="small-code">[ESPACIO] ¡Salta!</span>), complementado por una flecha dorada animada (<span class="small-code">▼ AGUA</span>, <span class="small-code">▼ SOL</span>, <span class="small-code">▼ REBOTA</span>, <span class="small-code">▼ META</span>), insignias de teclas que pasan a verde y letreros numerados (<span class="small-code">①–④</span>).</li>
+    <li><strong>4 misiones guiadas paso a paso:</strong> (1) Moverse y recoger 3 gotas de agua; (2) Saltar piedras y reunir 4 rayos de sol; (3) Rebotar en hongos elásticos para alcanzar plataformas elevadas; (4) Llegar al <em>Hoyo Fértil</em> iluminado para germinar.</li>
+    <li><strong>Recolección con retroalimentación visual y sonora:</strong> Cada gota (+100 pts) y rayo de sol (+120 pts) reproduce un arpegio propio, explosión de partículas, texto flotante (<span class="small-code">+100</span> / <span class="small-code">+120</span>) y hace que el cielo gris adquiera gradualmente tonalidad verde.</li>
+    <li><strong>Margen de error alto y Game Over excepcional:</strong> Caer en huecos comunes devuelve a la semilla a su último punto seguro sin perder puntaje ni vidas. Únicamente si el jugador desciende voluntariamente a la <em>Grieta de Sequía</em> señalizada al final del nivel se activa el estado <strong>Game Over</strong>, permitiendo demostrar los 4 estados exigidos sin frustrar la exploración.</li>
+  </ul>
+
+  <!-- 4. NIVEL 2 -->
+  <div class="page-break"></div>
+  <h2>4. Nivel 2: Zona de Fuego (Atrapa y Crece)</h2>
+  <p>
+    Aumenta claramente la dificultad respecto al Nivel 1 introduciendo presión moderada, selección de elementos y distractores. El jugador mueve horizontalmente la semilla/brote para atrapar los elementos esenciales que caen del cielo y hacerla crecer en vivo, o lanzar pulsos verticales de raíz (<span class="small-code">Espacio</span> / <span class="small-code">▲ RAÍZ</span>).
+  </p>
+  <div class="figure">
+    <img src="images/preview_nivel2.png" alt="Vista del Nivel 2 Zona de Fuego">
+    <div class="figure-caption">Figura 2. Nivel 2 — Brote movible con aura de color atrapando Agua, Sol y Tierra mientras esquiva Smog y Plaga.</div>
+  </div>
+  <ul>
+    <li><strong>Objetivos con comportamiento programado y distinción correcto/incorrecto:</strong> Caen elementos benéficos (<strong>AGUA</strong>, <strong>SOL</strong>, <strong>TIERRA</strong>) junto a distractores contaminantes (<strong>SMOG</strong> y <strong>PLAGA</strong>) usando tres patrones de movimiento escalables: <em>caída vertical</em>, <em>zigzag senoidal</em> y <em>patrullaje con descenso</em>.</li>
+    <li><strong>Elección de aura/munición y contador limitado en HUD:</strong> El jugador selecciona la raíz adecuada (<span class="small-code">[1] AGUA</span> azul, <span class="small-code">[2] SOL</span> amarilla, <span class="small-code">[3] TIERRA</span> café), reflejada en un aura luminosa alrededor del personaje. Dispone de <strong>18 raíces limitadas</strong> visibles en el HUD para lograr <strong>10 absorciones correctas</strong>.</li>
+    <li><strong>Crecimiento visual progresivo:</strong> Conforme acumula aciertos, el personaje evoluciona visiblemente en cuatro etapas: <em>Semilla (0–2) → Brote (3–5) → Planta Joven (6–8) → Planta Floreciendo (9–10)</em>.</li>
+    <li><strong>Penalización y «Recarga Educativa»:</strong> Atrapar un elemento con el aura equivocada o impactar <em>SMOG / PLAGA</em> descuenta <strong>−50 pts</strong> (y 1 hoja ante contaminantes) y despliega una mini-pausa educativa con la pista correcta para reforzar el aprendizaje.</li>
+    <li><strong>Condiciones claras de victoria y derrota:</strong> Victoria al absorber 10 elementos correctos (+25 pts de bonificación por raíz sobrante). <strong>Game Over</strong> al agotar las 18 raíces sin completar la meta o al perder las 4 hojas de vitalidad (<span class="small-code">♥♥♥♥</span>).</li>
+  </ul>
+
+  <!-- 5. NIVEL 3 -->
+  <div class="page-break"></div>
+  <h2>5. Nivel 3: Puzzle (Rompecabezas de 30 Piezas y Floración)</h2>
+  <p>
+    Enfocado en el razonamiento visual y la comprensión de causa y efecto del ciclo de vida vegetal, sin presión de tiempo. El jugador recibe un tablero de <strong>6 × 5 = 30 piezas desordenadas</strong> que conforman una ilustración completa desde la semilla bajo tierra hasta el sol radiante.
+  </p>
+  <div class="figure">
+    <img src="images/preview_nivel3.png" alt="Vista del Nivel 3 Rompecabezas 30 piezas">
+    <div class="figure-caption">Figura 3. Nivel 3 — Rompecabezas de 30 piezas con barra vertical de Flujo de Savia (Punto A → Punto B), Imagen Guía y animación de floración.</div>
+  </div>
+  <ul>
+    <li><strong>Contenido coherente por capas biológicas:</strong> De abajo hacia arriba, las 5 filas representan la relación causa-efecto del crecimiento: <em>(1) Semilla y raíces en la tierra [Punto A] → (2) Brote y pasto → (3) Tallo conductor → (4) Hojas fotosintéticas → (5) Sol y flor [Punto B]</em>.</li>
+    <li><strong>Interacción cómoda y flujo de energía A → B:</strong> Las piezas se intercambian arrastrando o con dos clics/toques. Al caer en su posición exacta se fijan con destello verde (<span class="small-code">✓</span>), sonido musical ascendente y llenan progresivamente el tubo de <strong>Flujo de Savia</strong> junto con los 5 indicadores de capa.</li>
+    <li><strong>Validación con pistas y guía opcional:</strong> El botón <em>Validar Conexiones</em> resalta en verde las piezas correctas y en rojo las desubicadas; <em>Pedir Pista Educativa</em> ilumina en azul una pieza y en dorado su destino mostrando la explicación biológica causa-efecto; <em>Ocultar / Ver Guía</em> permite consultar la referencia en todo momento.</li>
+    <li><strong>Animación final de floración:</strong> Al conectar la pieza 30/30, una onda luminosa de savia asciende fila por fila desde la semilla hasta la flor, desaparecen las divisiones del tablero y la flor abre sus pétalos con movimiento elástico, pulsos solares y lluvia de hojas antes de abrir la pantalla de <em>Fin del Nivel</em>.</li>
+  </ul>
+
+  <div class="callout">
+    <b>Justificación de ausencia de temporizador y Game Over no punitivo (Nivel 3):</b>
+    Conforme a la rúbrica, el Nivel 3 evalúa el razonamiento lógico y la relación causa-efecto sin depender de la velocidad. Por ello no existe cuenta regresiva (el tiempo transcurrido se registra únicamente como dato informativo en la pantalla de <em>Fin del Nivel</em>) y se omitió un estado de <em>Game Over</em> punitivo por límite de movimientos, permitiendo experimentar, pedir pistas y usar el botón <em>Mezclar / Reiniciar</em> libremente sin frustración.
+  </div>
+
+  <!-- 6. ELEMENTOS ADICIONALES, ENTORNO Y SONIDO -->
+  <div class="page-break"></div>
+  <h2>6. Elementos Adicionales, Entorno Visual y Sonido</h2>
+  <div class="figure">
+    <img src="images/preview_menu.png" alt="Menú Principal de Misión Botánica">
+    <div class="figure-caption">Figura 4. Menú Principal con logotipo, los 5 botones obligatorios, progreso guardado y selector rápido de niveles desbloqueados.</div>
+  </div>
+  <ul>
+    <li><strong>Pantalla Splash (<span class="small-code">00_Splash.unity</span>):</strong> Presenta el logotipo animado de <em>Misión Botánica</em>, subtítulo narrativo, barra de progreso y partículas de hojas antes de pasar al Menú Principal.</li>
+    <li><strong>Menú Principal (<span class="small-code">01_MainMenu.unity</span>):</strong> Incluye exactamente los 5 botones requeridos: <strong>Jugar</strong>, <strong>Continuar</strong> (habilitado automáticamente cuando existe progreso guardado), <strong>Opciones</strong>, <strong>Créditos</strong> y <strong>Salir</strong> (con diálogo amigable en navegador WebGL).</li>
+    <li><strong>Opciones y Guardado persistente (<span class="small-code">SaveSystem.cs</span>):</strong> Sliders independientes para <em>Volumen de Música</em> y <em>Volumen de Efectos (SFX)</em> accesibles desde el Menú y desde la Pausa. El progreso (nivel desbloqueado, puntajes máximos por nivel y volúmenes) se almacena mediante <span class="small-code">PlayerPrefs</span>, totalmente compatible con WebGL.</li>
+    <li><strong>Interfaz adaptable:</strong> Todos los <span class="small-code">Canvas</span> utilizan <span class="small-code">Scale With Screen Size (1280 × 720, Match 0.5)</span> y el contenedor WebGL utiliza diseño responsivo al 100% del viewport con <span class="small-code">touch-action: none</span>.</li>
+  </ul>
+
+  <h3>Galería de Sprites Originales (Autoría Propia · CC0 1.0)</h3>
+  <div class="sprite-strip">
+    <div class="sprite-card"><img src="../Assets/Resources/Sprites/seed_player.png" alt="Semilla"><span>Semilla (N1/N2)</span></div>
+    <div class="sprite-card"><img src="../Assets/Resources/Sprites/plant_shooter.png" alt="Brote"><span>Brote (N2)</span></div>
+    <div class="sprite-card"><img src="../Assets/Resources/Sprites/water_drop.png" alt="Agua"><span>Agua</span></div>
+    <div class="sprite-card"><img src="../Assets/Resources/Sprites/sun_ray.png" alt="Sol"><span>Sol</span></div>
+    <div class="sprite-card"><img src="../Assets/Resources/Sprites/soil_clod.png" alt="Tierra"><span>Tierra</span></div>
+    <div class="sprite-card"><img src="../Assets/Resources/Sprites/distractor_smog.png" alt="Smog"><span>Smog</span></div>
+    <div class="sprite-card"><img src="../Assets/Resources/Sprites/distractor_plaga.png" alt="Plaga"><span>Plaga</span></div>
+    <div class="sprite-card"><img src="../Assets/Resources/Sprites/puzzle_flower_bloom.png" alt="Flor"><span>Floración (N3)</span></div>
+  </div>
+
+  <!-- 7. ARQUITECTURA, WEBGL Y GITHUB -->
+  <div class="page-break"></div>
+  <h2>7. Arquitectura Técnica, Publicación Web y Repositorio GitHub</h2>
+  <p>
+    El código fuente está organizado por responsabilidades dentro de <span class="small-code">Assets/Scripts/</span> e incluye un constructor automático de Unity Editor (<span class="small-code">Assets/Editor/MisionBotanicaBuilder.cs</span>) que configura las 5 escenas, importa todos los sprites en modo <span class="small-code">FullRect</span>, registra <em>Build Settings</em> y activa <em>WebGL Decompression Fallback</em>.
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:28%;">Módulo / Carpeta</th>
+        <th style="width:72%;">Contenido y Responsabilidad</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="small-code">Assets/Scripts/Core/</span></td>
+        <td><span class="small-code">SceneNames</span>, <span class="small-code">SaveSystem</span> (<span class="small-code">PlayerPrefs</span>), <span class="small-code">AudioManager</span>, <span class="small-code">GameAssets</span> (sprites y partículas), <span class="small-code">UIFactory</span>, <span class="small-code">FloatingPopup</span> y <span class="small-code">TouchHoldButton</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="small-code">Assets/Scripts/UI/</span></td>
+        <td><span class="small-code">SplashController</span>, <span class="small-code">MainMenuController</span> (5 botones, Opciones y Créditos) y <span class="small-code">LevelModalController</span> (Pausa, Fin del Nivel, Game Over y Opciones).</td>
+      </tr>
+      <tr>
+        <td><span class="small-code">Assets/Scripts/Level1/</span></td>
+        <td><span class="small-code">SeedPlayerController</span> (física 2D + táctil), <span class="small-code">Level1Interactables</span> y <span class="small-code">Level1Manager</span> (tutorial interactivo en mundo y 4 misiones).</td>
+      </tr>
+      <tr>
+        <td><span class="small-code">Assets/Scripts/Level2/</span></td>
+        <td><span class="small-code">Level2Entities</span> (objetivos con 3 comportamientos y disparador de captura) y <span class="small-code">Level2Manager</span> (crecimiento en 4 fases, 18 raíces y Recarga Educativa).</td>
+      </tr>
+      <tr>
+        <td><span class="small-code">Assets/Scripts/Level3/</span></td>
+        <td><span class="small-code">PuzzleNodeUI</span> (<span class="small-code">JigsawTileUI</span> drag/drop + clic) y <span class="small-code">Level3Manager</span> (recorte automático 6×5 = 30 piezas, savia A→B y floración animada).</td>
+      </tr>
+      <tr>
+        <td><span class="small-code">Assets/Resources/</span></td>
+        <td><strong>27 sprites PNG originales</strong> (<span class="small-code">Sprites/</span>), <strong>4 pistas musicales WAV</strong> (<span class="small-code">Audio/Music/</span>) y <strong>11 efectos de sonido WAV</strong> (<span class="small-code">Audio/SFX/</span>).</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Publicación WebGL y Control de Versiones</h3>
+  <ul>
+    <li><strong>Build WebGL publicado y probado:</strong> Disponible y jugable directamente en navegador (PC y móvil) en <span class="small-code">https://gerardomv28.itch.io/growseed</span> (paquete optimizado de 5.22 MB con archivos <span class="small-code">.unityweb</span> y soporte multitouch).</li>
+    <li><strong>Repositorio GitHub completo:</strong> Alojado en <span class="small-code">https://github.com/GerardoMV28/Semilla</span> con <span class="small-code">.gitignore</span> oficial de Unity (excluyendo <span class="small-code">Library/</span>, <span class="small-code">Temp/</span>, <span class="small-code">SemillaWebGL/</span>), <span class="small-code">README.md</span> detallado e historial progresivo de commits por módulo y nivel.</li>
+  </ul>
+
+  <!-- 8. CRÉDITOS, AUDIO Y LICENCIAS -->
+  <h2>8. Recursos de Audio, Créditos y Licencias (Cero Plagio)</h2>
+  <p>
+    Con el fin de garantizar originalidad total y cumplimiento estricto de los criterios de propiedad intelectual, tanto el arte 2D como la música y los efectos de sonido fueron generados originalmente para este proyecto bajo licencia libre <strong>CC0 1.0 (Autoría propia)</strong> y citados también dentro de la pantalla de Créditos del videojuego:
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:26%;">Tipo de Recurso</th>
+        <th style="width:44%;">Archivos Incluidos</th>
+        <th style="width:30%;">Autor / Licencia</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Música de Fondo (4 loops WAV)</td>
+        <td><span class="small-code">bgm_menu.wav</span>, <span class="small-code">bgm_level1.wav</span>, <span class="small-code">bgm_level2.wav</span>, <span class="small-code">bgm_level3.wav</span></td>
+        <td>Síntesis original del proyecto · <strong>CC0 1.0</strong></td>
+      </tr>
+      <tr>
+        <td>Efectos de Sonido (11 SFX WAV)</td>
+        <td><span class="small-code">sfx_ui_click</span>, <span class="small-code">sfx_jump</span>, <span class="small-code">sfx_bounce</span>, <span class="small-code">sfx_collect_water</span>, <span class="small-code">sfx_collect_sun</span>, <span class="small-code">sfx_shoot</span>, <span class="small-code">sfx_hit_correct</span>, <span class="small-code">sfx_hit_wrong</span>, <span class="small-code">sfx_sap_step</span>, <span class="small-code">sfx_win</span>, <span class="small-code">sfx_gameover</span></td>
+        <td>Síntesis original del proyecto · <strong>CC0 1.0</strong></td>
+      </tr>
+      <tr>
+        <td>Arte 2D y Sprites (27 PNG)</td>
+        <td>Logotipo, semilla, brote, elementos, distractores, escenarios, partículas, ilustración 900×750 del rompecabezas y flor abierta</td>
+        <td>Creación original del proyecto · <strong>CC0 1.0</strong></td>
+      </tr>
+      <tr>
+        <td>Motor, UI y Tipografía</td>
+        <td>Unity 2021.3.45f2 (2D Core, UGUI, WebGL) y fuente integrada <span class="small-code">Arial.ttf</span></td>
+        <td>Unity Technologies (Personal / Built-in)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Resumen de Cumplimiento Técnico frente a la Lista de Cotejo</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:35%;">Criterio Evaluado</th>
+        <th style="width:15%;">Estado</th>
+        <th style="width:50%;">Evidencia en el Proyecto</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Nivel 1: Exploración</td>
+        <td><span class="badge-ok">CUMPLIDO</span></td>
+        <td>Tutorial interactivo en vivo, 4 misiones guiadas, recolección con popups/sonido, margen alto y 4 estados.</td>
+      </tr>
+      <tr>
+        <td>Nivel 2: Zona de Fuego</td>
+        <td><span class="badge-ok">CUMPLIDO</span></td>
+        <td>Objetivos Agua/Sol/Tierra vs Smog/Plaga con 3 patrones, 18 raíces en HUD, recarga educativa, crecimiento y 4 estados.</td>
+      </tr>
+      <tr>
+        <td>Nivel 3: Puzzle</td>
+        <td><span class="badge-ok">CUMPLIDO</span></td>
+        <td>Rompecabezas de 30 piezas, flujo de savia A→B con animación de floración, validación/pistas, sin presión de tiempo y justificación documentada.</td>
+      </tr>
+      <tr>
+        <td>Elementos adicionales y sonido</td>
+        <td><span class="badge-ok">CUMPLIDO</span></td>
+        <td>Splash, Menú de 5 botones, Opciones (música/SFX), guardado <span class="small-code">PlayerPrefs</span>, UI adaptable, partículas, audio CC0 y Créditos.</td>
+      </tr>
+      <tr>
+        <td>Publicación Web y GitHub</td>
+        <td><span class="badge-ok">CUMPLIDO</span></td>
+        <td>Build WebGL activo en itch.io, código fuente completo en GitHub, <span class="small-code">.gitignore</span>, <span class="small-code">README.md</span> y commits progresivos.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="footer-note">
+    Misión Botánica (Growseed) · Gerardo Manzano (@GerardoMV28) · Creación de Videojuegos — Recuperación 1 Unidad 2
+  </div>
+
+</body>
+</html>
